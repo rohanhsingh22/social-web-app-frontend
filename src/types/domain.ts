@@ -323,6 +323,7 @@ export type NotificationsPage = {
 export type AuthSession = {
   user: UserSummary;
   profile?: Profile;
+  signInProvider?: "google" | "facebook";
 };
 
 // Hirotoli Home (Phase 9). Server state only — live voice/session state

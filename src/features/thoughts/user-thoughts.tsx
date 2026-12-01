@@ -13,26 +13,19 @@ import {
 } from "@/features/thoughts/thought-patch";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SettingsPanel } from "@/features/settings/settings-panel";
 import type { Thought } from "@/types/domain";
 
 type UserThoughtsProps = {
   publicUserId?: string;
   isOwn: boolean;
-  title?: string;
 };
 
-export function UserThoughts({
-  publicUserId,
-  isOwn,
-  title,
-}: UserThoughtsProps) {
+export function UserThoughts({ publicUserId, isOwn }: UserThoughtsProps) {
   const [older, setOlder] = useState<Thought[]>([]);
   const resetKey = isOwn ? "mine" : (publicUserId ?? "unknown");
 
-  const mineQuery = useMyThoughtsQuery(
-    { cursor: null },
-    { skip: !isOwn },
-  );
+  const mineQuery = useMyThoughtsQuery({ cursor: null }, { skip: !isOwn });
   const byUserQuery = useThoughtsByUserQuery(
     !isOwn && publicUserId ? { publicUserId, cursor: null } : skipToken,
   );
@@ -106,31 +99,25 @@ export function UserThoughts({
   }
 
   return (
-    <div className="rounded-xl border border-line bg-background/40 p-4 lg:p-5">
-      <h2 className="font-semibold text-ink">
-        {title ?? (isOwn ? "Your Thoughts" : "Thoughts")}
-      </h2>
-
-      {/* Profile page locks ancestors to overflow-hidden, so this list
-          scrolls internally instead of growing the page. */}
-      <div className="chat-scrollbar mt-3 grid max-h-[480px] gap-3 overflow-y-auto pr-1">
-        {active.isLoading ? (
-          [1, 2].map((item) => (
-            <div
-              key={item}
-              className="rounded-2xl border border-line bg-surface p-4"
-            >
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-10 w-10 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-3 w-24" />
+    <SettingsPanel title={isOwn ? "Your posts" : "Posts"}>
+      <div className="grid gap-3 p-4">
+        {active.isLoading
+          ? [1, 2].map((item) => (
+              <div
+                key={item}
+                className="rounded-2xl border border-line bg-surface p-4"
+              >
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
                 </div>
+                <Skeleton className="mt-3 h-4 w-full" />
               </div>
-              <Skeleton className="mt-3 h-4 w-full" />
-            </div>
-          ))
-        ) : null}
+            ))
+          : null}
 
         {active.isError ? (
           <p className="rounded-xl border border-warning bg-warning-soft p-4 text-sm text-warning-ink">
@@ -139,7 +126,7 @@ export function UserThoughts({
         ) : null}
 
         {!active.isLoading && !active.isError && items.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-line-strong bg-surface-muted p-6 text-center text-sm text-ink-muted">
+          <p className="text-sm text-ink-muted">
             {isOwn
               ? "You haven't shared any thoughts yet."
               : "No thoughts yet."}
@@ -165,6 +152,6 @@ export function UserThoughts({
           </Button>
         ) : null}
       </div>
-    </div>
+    </SettingsPanel>
   );
 }

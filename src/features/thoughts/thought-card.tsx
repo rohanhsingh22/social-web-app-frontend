@@ -50,13 +50,13 @@ const REPORT_REASONS = [
 
 export function ThoughtCard({
   thought,
-  index = 0,
   spotlight = false,
+  discussion = false,
   onPatch,
 }: {
   thought: Thought;
-  index?: number;
   spotlight?: boolean;
+  discussion?: boolean;
   // Lets list owners (feed, profile lists) patch their locally cached copy
   // after a successful mutation. Base-query items self-heal via invalidation.
   onPatch?: (id: string, patch: ThoughtCardPatch) => void;
@@ -65,7 +65,7 @@ export function ThoughtCard({
   const authQuery = useAuthSession();
   const isOwn = Boolean(
     authQuery.data?.user?.id &&
-      authQuery.data.user.id === thought.author.userId,
+    authQuery.data.user.id === thought.author.userId,
   );
   const [like, likeState] = useLikeThoughtMutation();
   const [unlike, unlikeState] = useUnlikeThoughtMutation();
@@ -136,9 +136,7 @@ export function ThoughtCard({
       return;
     }
 
-    const result = hidden
-      ? await hide(thought.id)
-      : await unhide(thought.id);
+    const result = hidden ? await hide(thought.id) : await unhide(thought.id);
     if (!("error" in result)) {
       onPatch?.(thought.id, hidden ? { type: "hide" } : { type: "unhide" });
     }
@@ -187,7 +185,7 @@ export function ThoughtCard({
 
   if (thought.viewer.hidden) {
     return (
-      <article className="rounded-2xl border border-line bg-surface p-5">
+      <article className="rounded-xl border border-line bg-surface px-4 py-3.5">
         <p className="text-sm text-ink-muted">
           You hid this thought.{" "}
           <button
@@ -205,30 +203,27 @@ export function ThoughtCard({
 
   return (
     <article
-      className={
-        spotlight
-          ? "group px-5 pb-5 pt-1"
-          : "feed-item group rounded-2xl border border-line bg-surface p-5 transition-colors duration-150 hover:border-line-strong"
-      }
-      style={spotlight ? undefined : { animationDelay: `${Math.min(index, 8) * 60}ms` }}
+      className={cn(
+        "min-w-0 bg-surface px-4 py-3.5 sm:px-5",
+        discussion && "sm:py-5",
+        !spotlight && "rounded-xl border border-line",
+      )}
     >
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={openProfile}
           aria-label={`View ${thought.author.displayName}'s profile`}
-          className="shrink-0 rounded-full bg-brand p-[2px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand"
+          className="grid size-10 shrink-0 place-items-center rounded-full max-md:size-11 focus-visible:outline-2 focus-visible:outline-brand-ink"
         >
-          <span className="block rounded-full bg-surface p-[2px]">
-            <UserAvatar user={thought.author} size={42} />
-          </span>
+          <UserAvatar user={thought.author} size={40} fallback="initial" />
         </button>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={openProfile}
-              className="truncate text-[15px] font-bold text-ink hover:underline outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="max-w-full truncate rounded-sm text-[15px] font-semibold text-ink hover:underline focus-visible:outline-2 focus-visible:outline-brand-ink"
             >
               {thought.author.displayName}
             </button>
@@ -236,12 +231,17 @@ export function ThoughtCard({
               <ToliBadge name={thought.author.toli.name} />
             ) : null}
           </p>
-          <p className="text-[13px] text-ink-subtle">
+          <p className="flex flex-wrap gap-x-2 text-xs text-ink-muted">
             <HirotoliId
               publicUserId={thought.author.publicUserId}
               username={thought.author.username}
-            />{" "}
-            · {formatThoughtTime(thought.createdAt)}
+            />
+            <time
+              dateTime={thought.createdAt}
+              title={new Date(thought.createdAt).toLocaleString()}
+            >
+              {formatThoughtTime(thought.createdAt)}
+            </time>
           </p>
         </div>
         <DropdownMenu>
@@ -252,7 +252,7 @@ export function ThoughtCard({
               size="icon"
               disabled={busy}
               aria-label="Thought actions"
-              className="h-11 w-11 shrink-0 rounded-full text-ink-subtle opacity-0 transition-opacity duration-150 focus-visible:opacity-100 group-hover:opacity-100"
+              className="size-9 min-h-9 min-w-9 shrink-0 rounded-lg text-ink-muted max-md:size-11 max-md:min-h-11 max-md:min-w-11"
             >
               <MoreHorizontal className="h-4 w-4" aria-hidden />
             </Button>
@@ -303,12 +303,21 @@ export function ThoughtCard({
         </DropdownMenu>
       </div>
 
-      <p className="mt-3 break-words text-[15px] leading-7 text-ink">
-        {thought.body}
-      </p>
+      {discussion ? (
+        <p className="mt-4 whitespace-pre-wrap wrap-anywhere text-lg leading-relaxed text-ink">
+          {thought.body}
+        </p>
+      ) : (
+        <Link
+          to={`/thoughts/${thought.id}`}
+          className="mt-3 block rounded-sm whitespace-pre-wrap wrap-anywhere text-base leading-relaxed text-ink focus-visible:outline-2 focus-visible:outline-brand-ink"
+        >
+          {thought.body}
+        </Link>
+      )}
 
       {editing ? (
-        <div className="mt-3 grid gap-2 rounded-2xl bg-surface-muted p-3">
+        <div className="mt-3 grid gap-2 rounded-xl bg-surface-muted p-3">
           <Textarea
             value={editBody}
             maxLength={1000}
@@ -322,7 +331,7 @@ export function ThoughtCard({
               size="sm"
               disabled={busy || !editBody.trim()}
               onClick={() => void saveEdit()}
-              className="rounded-full"
+              className="settings-action"
             >
               {updateState.isLoading ? "Saving..." : "Save"}
             </Button>
@@ -335,7 +344,7 @@ export function ThoughtCard({
                 setEditing(false);
                 setEditBody(thought.body);
               }}
-              className="rounded-full"
+              className="settings-action"
             >
               Cancel
             </Button>
@@ -344,7 +353,7 @@ export function ThoughtCard({
       ) : null}
 
       {confirmingDelete ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-danger bg-danger-soft p-3">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger bg-danger-soft p-3">
           <p className="text-sm font-medium text-danger-ink">
             Delete this thought forever?
           </p>
@@ -355,7 +364,7 @@ export function ThoughtCard({
               variant="outline"
               disabled={busy}
               onClick={() => setConfirmingDelete(false)}
-              className="rounded-full"
+              className="settings-action"
             >
               Keep
             </Button>
@@ -365,7 +374,7 @@ export function ThoughtCard({
               variant="destructive"
               disabled={busy}
               onClick={() => void confirmDelete()}
-              className="rounded-full"
+              className="settings-action"
             >
               {deleteState.isLoading ? "Deleting..." : "Delete"}
             </Button>
@@ -373,7 +382,7 @@ export function ThoughtCard({
         </div>
       ) : null}
 
-      <div className="mt-3 flex items-center gap-1.5 border-t border-line/70 pt-2.5">
+      <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-line pt-1.5">
         <Button
           type="button"
           variant="ghost"
@@ -381,52 +390,76 @@ export function ThoughtCard({
           disabled={busy}
           onClick={() => void toggleLike()}
           aria-label={thought.viewer.liked ? "Unlike thought" : "Like thought"}
+          aria-pressed={thought.viewer.liked}
           className={cn(
-            "gap-1.5 rounded-full px-3 text-ink-subtle transition-all hover:bg-danger-soft hover:text-danger-ink active:scale-95",
+            "min-h-9 min-w-11 gap-1.5 rounded-lg max-md:min-h-11 px-2.5 text-ink-muted hover:bg-danger-soft hover:text-danger-ink",
             thought.viewer.liked && "bg-danger-soft text-danger-ink",
           )}
         >
           <Heart
-            className={cn("h-[18px] w-[18px]", thought.viewer.liked && "fill-current")}
+            className={cn(
+              "h-[18px] w-[18px]",
+              thought.viewer.liked && "fill-current",
+            )}
             aria-hidden
           />
-          <span className="text-[13px] font-semibold">{thought.counts.likes}</span>
+          <span className="text-[13px] font-semibold">
+            {thought.counts.likes}
+          </span>
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          asChild
-          aria-label={`Open comments, ${thought.counts.comments} replies`}
-          className="gap-1.5 rounded-full px-3 text-ink-subtle transition-all hover:bg-brand-soft hover:text-brand-ink active:scale-95"
-        >
-          <Link to={`/thoughts/${thought.id}`}>
-            <MessageCircle className="h-[18px] w-[18px]" aria-hidden />
-            <span className="text-[13px] font-semibold">{thought.counts.comments}</span>
-          </Link>
-        </Button>
+        {discussion ? (
+          <span className="inline-flex min-h-9 items-center gap-1.5 max-md:min-h-11 px-2.5 text-sm text-ink-muted">
+            <MessageCircle className="size-[18px]" aria-hidden />
+            {thought.counts.comments}
+            <span className="sr-only"> replies</span>
+          </span>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            asChild
+            aria-label={`Open comments, ${thought.counts.comments} replies`}
+            className="min-h-9 min-w-11 gap-1.5 rounded-lg max-md:min-h-11 px-2.5 text-ink-muted hover:bg-brand-soft hover:text-brand-ink"
+          >
+            <Link to={`/thoughts/${thought.id}`}>
+              <MessageCircle className="h-[18px] w-[18px]" aria-hidden />
+              <span className="text-[13px] font-semibold">
+                {thought.counts.comments}
+              </span>
+            </Link>
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"
           size="sm"
           disabled={busy}
           onClick={() => void toggleShare()}
-          aria-label={thought.viewer.shared ? "Unshare thought" : "Share thought"}
+          aria-label={
+            thought.viewer.shared ? "Unshare thought" : "Share thought"
+          }
+          aria-pressed={thought.viewer.shared}
           className={cn(
-            "gap-1.5 rounded-full px-3 text-ink-subtle transition-all hover:bg-success-soft hover:text-success-ink active:scale-95",
+            "min-h-9 min-w-11 gap-1.5 rounded-lg max-md:min-h-11 px-2.5 text-ink-muted hover:bg-success-soft hover:text-success-ink",
             thought.viewer.shared && "bg-success-soft text-success-ink",
           )}
         >
           <Share2
-            className={cn("h-[18px] w-[18px]", thought.viewer.shared && "fill-current")}
+            className={cn(
+              "h-[18px] w-[18px]",
+              thought.viewer.shared && "fill-current",
+            )}
             aria-hidden
           />
-          <span className="text-[13px] font-semibold">{thought.counts.shares}</span>
+          <span className="text-[13px] font-semibold">
+            {thought.counts.shares}
+          </span>
         </Button>
       </div>
 
       {reporting && !reported ? (
-        <div className="mt-3 grid gap-2 rounded-2xl bg-surface-muted p-3">
+        <div className="mt-3 grid gap-2 rounded-xl bg-surface-muted p-3">
           <div className="flex items-center gap-2">
             <select
               value={reason}
@@ -445,7 +478,7 @@ export function ThoughtCard({
               size="sm"
               disabled={busy}
               onClick={() => void submitReport()}
-              className="rounded-full"
+              className="settings-action"
             >
               Report
             </Button>

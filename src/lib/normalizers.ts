@@ -161,6 +161,7 @@ export function normalizeProfile(value: unknown): Profile {
   const record = isRecord(payload) ? payload : {};
   const profile = isRecord(record.profile) ? record.profile : record;
   const user = normalizeUser(profile);
+  const characterConfig = profile.character_config ?? profile.characterConfig;
 
   return {
     ...user,
@@ -178,7 +179,9 @@ export function normalizeProfile(value: unknown): Profile {
     region: asString(profile.region, ""),
     city: asString(profile.city, ""),
     gender: asString(profile.gender, ""),
-    characterConfig: normalizeCharacterConfig(profile.character_config ?? profile.characterConfig),
+    characterConfig: isRecord(characterConfig)
+      ? normalizeCharacterConfig(characterConfig)
+      : undefined,
     primaryLanguage: asString(profile.primaryLanguage ?? profile.primary_language, ""),
     languages: asStringArray(profile.languages),
     interests: asStringArray(profile.interests),
@@ -242,7 +245,14 @@ export function normalizeAuthSession(value: unknown): AuthSession {
     (isRecord(userSource) ? (userSource as ApiRecord).profile : undefined);
   const profile = isRecord(profileSource) ? normalizeProfile(profileSource) : undefined;
 
-  return { user, profile };
+  const signInProvider = record.signInProvider;
+  return {
+    user,
+    profile,
+    ...(signInProvider === "google" || signInProvider === "facebook"
+      ? { signInProvider }
+      : {}),
+  };
 }
 
 export function normalizeDisplayNameAvailability(value: unknown): {
@@ -781,16 +791,19 @@ export function normalizeDmMessagePage(
 ): DmMessagePage {
   const payload = pickRecord(value, ["data"]);
   const record = isRecord(payload) ? payload : {};
+  const conversation = isRecord(record.conversation)
+    ? record.conversation
+    : record;
 
-  const members = Array.isArray(record.members) ? record.members : [];
+  const members = Array.isArray(conversation.members) ? conversation.members : [];
   const memberList = members.map((m) => normalizeDmMember(m, viewerId));
 
   return {
     conversation: {
-      id: asString(record.id, ""),
+      id: asString(conversation.id, ""),
       type: "direct",
-      createdAt: asString(record.createdAt ?? record.created_at, ""),
-      updatedAt: asString(record.updatedAt ?? record.updated_at, ""),
+      createdAt: asString(conversation.createdAt ?? conversation.created_at, ""),
+      updatedAt: asString(conversation.updatedAt ?? conversation.updated_at, ""),
       members: memberList,
     },
     messages: pickArray(record, ["messages", "data", "items"]).map(

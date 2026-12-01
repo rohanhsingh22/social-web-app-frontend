@@ -1,6 +1,16 @@
 import clsx from "clsx";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Bell, Home, Lightbulb, MessageSquare, Settings, UsersRound } from "lucide-react";
+import {
+  Bell,
+  Home,
+  Lightbulb,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  UsersRound,
+} from "lucide-react";
 import logoDark from "@/assets/app-logo/HiRotili Logo Dark.png";
 import logoLight from "@/assets/app-logo/HiRotoli Logo Light.png";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -12,17 +22,69 @@ import { useMyToliChannel } from "@/features/toli/api";
 import { useNotificationsSocket } from "@/features/notifications/use-notifications-socket";
 import { HomeOverlays } from "@/features/home/home-overlays";
 import { NotificationBellIcon } from "@/features/notifications/notification-bell";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
+const SIDEBAR_STORAGE_KEY = "hirotoli-sidebar-collapsed";
+const SIDEBAR_CONTROL =
+  "grid size-9 shrink-0 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-ink pointer-coarse:size-11";
+
+function readSidebarPreference(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
 
 const navItems = [
   { href: "/home", label: "Home", shortLabel: "Home", icon: Home },
-  { href: "/messages", label: "Messages", shortLabel: "Chats", icon: MessageSquare },
-  { href: "/thoughts", label: "Thoughts", shortLabel: "Thoughts", icon: Lightbulb },
-  { href: "/connections", label: "Connections", shortLabel: "Connect", icon: UsersRound },
-  { href: "/notifications", label: "Notifications", shortLabel: "Alerts", icon: Bell, bell: true },
-  { href: "/settings", label: "Settings", shortLabel: "Settings", icon: Settings },
+  {
+    href: "/messages",
+    label: "Messages",
+    shortLabel: "Chats",
+    icon: MessageSquare,
+  },
+  {
+    href: "/thoughts",
+    label: "Thoughts",
+    shortLabel: "Thoughts",
+    icon: Lightbulb,
+  },
+  {
+    href: "/connections",
+    label: "Connections",
+    shortLabel: "Connect",
+    icon: UsersRound,
+  },
+  {
+    href: "/notifications",
+    label: "Notifications",
+    shortLabel: "Alerts",
+    icon: Bell,
+    bell: true,
+  },
+  {
+    href: "/settings",
+    label: "Settings",
+    shortLabel: "Settings",
+    icon: Settings,
+  },
 ];
 
+function isCurrentDestination(pathname: string, href: string) {
+  return (
+    pathname === href || (href !== "/home" && pathname.startsWith(`${href}/`))
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const [collapsed, setCollapsed] = useState(readSidebarPreference);
+  const channelSectionRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const channelsQuery = useChannels();
   const channels = channelsQuery.data ?? [];
@@ -36,84 +98,223 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Global push listener for connection/notification changes.
   useNotificationsSocket(Boolean(authQuery.data));
 
+  function toggleSidebar() {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+    } catch {
+      // The current view can still toggle when storage is unavailable.
+    }
+  }
+
   const activeSlug =
     pathname === "/"
-      ? channels.find((c) => c.isDefault)?.slug ?? ""
+      ? (channels.find((c) => c.isDefault)?.slug ?? "")
       : pathname.startsWith("/channels/")
         ? pathname.replace("/channels/", "")
         : "";
+  const hasActiveChannel =
+    channels.some((channel) => channel.slug === activeSlug) ||
+    toliChannelQuery.data?.slug === activeSlug;
+  useEffect(() => {
+    if (!collapsed || !hasActiveChannel) return;
+    const current = channelSectionRef.current?.querySelector(
+      '[aria-current="page"]',
+    );
+    if (current?.getClientRects().length)
+      current.scrollIntoView({ block: "nearest" });
+  }, [collapsed, activeSlug, hasActiveChannel]);
+
+  const sidebarAction = collapsed ? "Expand sidebar" : "Collapse sidebar";
 
   return (
-    <div className="min-h-dvh bg-background text-ink lg:h-dvh lg:overflow-hidden">
+    <div className="min-h-dvh bg-background text-ink lg:flex lg:h-dvh lg:overflow-hidden">
       {/* z-30: app chrome always sits above 3D DOM overlays (drei <Html>
           labels render up to z-10 with no local stacking context). */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-surface lg:flex lg:flex-col">
-        <div className="flex h-16 items-center gap-2 px-4">
-          <img
-            src={logoLight}
-            alt="HiRotoli"
-            className="h-9 w-9 shrink-0 object-contain dark:hidden"
-          />
-
-          <img
-            src={logoDark}
-            alt="HiRotoli"
-            className="hidden h-9 w-9 shrink-0 object-contain dark:block"
-          />
-
-          <span className="text-lg font-extrabold tracking-tight text-ink">
-            HiRotoli
-          </span>
-        </div>
-
-        <nav className="flex flex-col gap-1 px-3 py-2" aria-label="Main navigation">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === "/home"
-                ? pathname === "/home"
-                : pathname.startsWith(item.href);
-
-            return (
+      <TooltipProvider delayDuration={350}>
+        <aside
+          aria-label="HiRotoli sidebar"
+          className={clsx(
+            "group/sidebar relative z-30 hidden min-h-0 shrink-0 flex-col border-r border-line bg-surface motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out lg:flex",
+            collapsed ? "w-14" : "w-56",
+          )}
+        >
+          <div
+            className={clsx(
+              "flex h-14 shrink-0 items-center px-2",
+              collapsed ? "justify-center" : "justify-between gap-2",
+            )}
+          >
+            {!collapsed && (
               <Link
-                key={item.href}
-                to={item.href}
-                className={clsx(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-ink-subtle transition-all hover:bg-surface-hover hover:text-ink",
-                  active &&
-                    "bg-brand-soft font-semibold text-brand-ink hover:bg-brand-soft hover:text-brand-ink",
-                )}
+                to="/"
+                className="flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-1.5 focus-visible:outline-2 focus-visible:outline-brand-ink pointer-coarse:min-h-11"
               >
-                {"bell" in item && item.bell ? (
-                  <NotificationBellIcon />
-                ) : (
-                  <Icon className="h-5 w-5" aria-hidden />
-                )}
-                <span>{item.label}</span>
+                <img
+                  src={logoLight}
+                  alt=""
+                  className="size-7 shrink-0 rounded-md object-cover dark:hidden"
+                />
+                <img
+                  src={logoDark}
+                  alt=""
+                  className="hidden size-7 shrink-0 rounded-md object-cover dark:block"
+                />
+                <span className="truncate text-[15px] font-bold tracking-tight">
+                  HiRotoli
+                </span>
               </Link>
-            );
-          })}
-        </nav>
+            )}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={sidebarAction}
+                  aria-expanded={!collapsed}
+                  aria-controls="desktop-sidebar-navigation"
+                  onClick={toggleSidebar}
+                  className={clsx(
+                    SIDEBAR_CONTROL,
+                    collapsed
+                      ? "group/expand group-hover/sidebar:bg-surface-muted focus-visible:bg-surface-muted"
+                      : "bg-surface-muted",
+                  )}
+                >
+                  {collapsed ? (
+                    <>
+                      <span
+                        className="group-hover/sidebar:hidden group-focus-visible/expand:hidden"
+                        aria-hidden
+                      >
+                        <img
+                          src={logoLight}
+                          alt=""
+                          className="size-7 rounded-md object-cover dark:hidden"
+                        />
+                        <img
+                          src={logoDark}
+                          alt=""
+                          className="hidden size-7 rounded-md object-cover dark:block"
+                        />
+                      </span>
+                      <PanelLeftOpen
+                        size={17}
+                        className="hidden group-hover/sidebar:block group-focus-visible/expand:block"
+                        aria-hidden
+                      />
+                    </>
+                  ) : (
+                    <PanelLeftClose size={17} aria-hidden />
+                  )}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                side={collapsed ? "right" : "bottom"}
+                sideOffset={8}
+              >
+                {sidebarAction}
+              </TooltipContent>
+            </Tooltip>
+          </div>
 
-        <div className="flex min-h-0 flex-1 flex-col px-3 pb-4">
-          <h3 className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            Channels
-          </h3>
-          <ChannelList
-            activeSlug={activeSlug}
-            channels={channels}
-            isLoading={channelsQuery.isLoading}
-            showHeader={false}
-            toliChannel={toliChannelQuery.data ?? null}
-          />
-        </div>
+          <div
+            id="desktop-sidebar-navigation"
+            className="sidebar-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          >
+            <nav
+              className={clsx(
+                "grid gap-0.5 pb-2",
+                collapsed ? "justify-items-center px-1" : "px-2",
+              )}
+              aria-label="Main navigation"
+            >
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = isCurrentDestination(pathname, item.href);
+                return (
+                  <Tooltip key={item.href}>
+                    <TooltipTrigger asChild>
+                      <Link
+                        to={item.href}
+                        aria-label={collapsed ? item.label : undefined}
+                        aria-current={active ? "page" : undefined}
+                        className={clsx(
+                          "relative flex min-h-9 items-center gap-2.5 rounded-lg text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-ink pointer-coarse:min-h-11",
+                          collapsed
+                            ? "w-9 justify-center pointer-coarse:w-11"
+                            : "px-2.5",
+                          active
+                            ? "bg-brand-soft text-brand-ink before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand-ink"
+                            : "text-ink-muted hover:bg-surface-hover hover:text-ink",
+                        )}
+                      >
+                        {"bell" in item && item.bell ? (
+                          <NotificationBellIcon compact />
+                        ) : (
+                          <Icon className="size-4 shrink-0" aria-hidden />
+                        )}
+                        {!collapsed && (
+                          <span className="truncate">{item.label}</span>
+                        )}
+                      </Link>
+                    </TooltipTrigger>
+                    {collapsed && (
+                      <TooltipContent side="right" sideOffset={10}>
+                        {item.label}
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+                );
+              })}
+            </nav>
 
-        <div className="border-t border-line p-3">
-          <UserMenu showName />
-        </div>
-      </aside>
+            <section
+              ref={channelSectionRef}
+              className={clsx(
+                "border-t border-line py-2",
+                collapsed ? "mx-1" : "mx-2",
+              )}
+              aria-labelledby="sidebar-channels"
+            >
+              <h2
+                id="sidebar-channels"
+                className={
+                  collapsed
+                    ? "sr-only"
+                    : "px-2.5 pb-1.5 text-xs font-semibold text-ink-muted"
+                }
+              >
+                Channels
+              </h2>
+              <ChannelList
+                activeSlug={activeSlug}
+                channels={channels}
+                isLoading={channelsQuery.isLoading}
+                showHeader={false}
+                toliChannel={toliChannelQuery.data ?? null}
+                compact
+                collapsed={collapsed}
+              />
+            </section>
+          </div>
 
-      <main className="min-h-dvh pb-16 lg:h-full lg:overflow-hidden lg:pb-0 lg:pl-64">{children}</main>
+          {authQuery.data?.user && (
+            <div
+              className={clsx(
+                "shrink-0 border-t border-line py-1.5",
+                collapsed ? "px-1" : "px-2",
+              )}
+            >
+              <UserMenu showName={!collapsed} />
+            </div>
+          )}
+        </aside>
+      </TooltipProvider>
+
+      <main className="min-h-dvh min-w-0 pb-16 lg:h-full lg:flex-1 lg:overflow-hidden lg:pb-0">
+        {children}
+      </main>
 
       <HomeOverlays />
 
@@ -123,15 +324,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         {navItems.map((item) => {
           const Icon = item.icon;
-          const active =
-            item.href === "/home"
-              ? pathname === "/home"
-              : pathname.startsWith(item.href);
+          const active = isCurrentDestination(pathname, item.href);
 
           return (
             <Link
               key={item.href}
               to={item.href}
+              aria-current={active ? "page" : undefined}
               className={clsx(
                 "flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-subtle",
                 active && "text-brand-ink",
@@ -149,7 +348,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Icon className="h-5 w-5" aria-hidden />
                 )}
               </span>
-              <span className="max-w-full truncate px-0.5">{item.shortLabel}</span>
+              <span className="max-w-full truncate px-0.5">
+                {item.shortLabel}
+              </span>
             </Link>
           );
         })}

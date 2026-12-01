@@ -23,6 +23,7 @@ export function WardrobePicker() {
   const [save, saveState] = useSaveCharacterMutation();
   const [headwear, setHeadwear] = useState<string | null>(null);
   const [eyewear, setEyewear] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   const character = selection.data?.character;
   const activeHeadwear =
@@ -35,7 +36,7 @@ export function WardrobePicker() {
   }
 
   const saveWardrobe = async () => {
-    if (!character) {
+    if (!character || saveState.isLoading) {
       return;
     }
     const loadout: Record<string, unknown> = {
@@ -49,25 +50,41 @@ export function WardrobePicker() {
     if (!activeEyewear) {
       delete loadout.eyewearId;
     }
-    await save({
+    const result = await save({
       characterId: character.definition.id,
       loadout,
-    }).unwrap();
+    });
+    if ("error" in result) return;
     setHeadwear(null);
     setEyewear(null);
+    setSaved(true);
   };
+
+  if (!character) {
+    return (
+      <p className="text-sm text-ink-muted">
+        Choose a Home character before changing your wardrobe.
+      </p>
+    );
+  }
 
   return (
     <div className="space-y-4">
       <div>
         <p className="text-sm font-semibold text-ink">Headwear</p>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           {HEADWEAR_OPTIONS.map((opt) => (
             <Button
               key={opt.id || "none"}
               variant={activeHeadwear === opt.id ? "default" : "outline"}
               size="sm"
-              onClick={() => setHeadwear(opt.id)}
+              className="settings-action"
+              aria-pressed={activeHeadwear === opt.id}
+              disabled={saveState.isLoading}
+              onClick={() => {
+                setHeadwear(opt.id);
+                setSaved(false);
+              }}
             >
               {opt.label}
             </Button>
@@ -76,13 +93,19 @@ export function WardrobePicker() {
       </div>
       <div>
         <p className="text-sm font-semibold text-ink">Eyewear</p>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           {EYEWEAR_OPTIONS.map((opt) => (
             <Button
               key={opt.id || "none"}
               variant={activeEyewear === opt.id ? "default" : "outline"}
               size="sm"
-              onClick={() => setEyewear(opt.id)}
+              className="settings-action"
+              aria-pressed={activeEyewear === opt.id}
+              disabled={saveState.isLoading}
+              onClick={() => {
+                setEyewear(opt.id);
+                setSaved(false);
+              }}
             >
               {opt.label}
             </Button>
@@ -91,14 +114,22 @@ export function WardrobePicker() {
       </div>
       <Button
         size="sm"
-        disabled={saveState.isLoading || !character}
+        className="settings-action"
+        disabled={
+          saveState.isLoading || (headwear === null && eyewear === null)
+        }
         onClick={() => void saveWardrobe()}
       >
         {saveState.isLoading ? "Saving…" : "Save wardrobe"}
       </Button>
       {saveState.isError && (
-        <p className="text-xs text-red-500" role="alert">
-          Couldn&apos;t save wardrobe. Event items must be owned first.
+        <p className="text-sm text-danger-ink" role="alert">
+          Couldn’t save your wardrobe. Try again.
+        </p>
+      )}
+      {saved && (
+        <p role="status" className="text-sm text-success-ink">
+          Wardrobe saved.
         </p>
       )}
     </div>

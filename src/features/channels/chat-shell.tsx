@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  Hash,
   Info,
   Menu,
   SendHorizonal,
@@ -40,6 +39,7 @@ import {
 } from "@/features/toli/api";
 import { useChannelSocket } from "@/features/channels/use-channel-socket";
 import { ChannelList } from "@/features/channels/channel-list";
+import { ChannelGlyph } from "@/features/channels/channel-glyph";
 import { channelColor } from "@/lib/channel-colors";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +47,9 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ChannelMessage } from "@/types/domain";
+
+const CHAT_COLUMN = "mx-auto w-full max-w-3xl";
+const CHAT_GUTTER = "chat-scrollbar px-4 lg:[scrollbar-gutter:stable]";
 
 export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const [message, setMessage] = useState("");
@@ -182,14 +185,29 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       return;
     }
 
+    let width = container.clientWidth;
     const onScroll = () => {
+      // Let the resize observer handle scroll events caused by reflow.
+      if (container.clientWidth !== width) return;
       const distanceFromBottom =
         container.scrollHeight - container.scrollTop - container.clientHeight;
       isPinnedToBottomRef.current = distanceFromBottom < 40;
     };
+    const resizeObserver = new ResizeObserver(() => {
+      const nextWidth = container.clientWidth;
+      if (nextWidth === width) return;
+      width = nextWidth;
+      if (isPinnedToBottomRef.current) {
+        container.scrollTop = container.scrollHeight;
+      }
+    });
 
     container.addEventListener("scroll", onScroll, { passive: true });
-    return () => container.removeEventListener("scroll", onScroll);
+    resizeObserver.observe(container);
+    return () => {
+      container.removeEventListener("scroll", onScroll);
+      resizeObserver.disconnect();
+    };
   }, []);
 
   useEffect(() => {
@@ -311,56 +329,63 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
   return (
     <AppShell>
-      <div className="grid min-h-dvh bg-background lg:h-dvh lg:overflow-hidden lg:grid-cols-[minmax(0,1fr)_300px]">
-        <section className="grid min-h-dvh grid-rows-[auto_minmax(0,1fr)_auto] bg-surface lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:overflow-hidden">
-          <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsChannelListOpen(true)}
-              className="lg:hidden"
-              aria-label="Open channel list"
-            >
-              <Menu className="h-5 w-5" aria-hidden />
-            </Button>
-            {activeChannel ? (
-              <span
-                className={cn(
-                  "grid h-10 w-10 place-items-center rounded-xl",
-                  channelColor(activeChannel.type).bg,
-                  channelColor(activeChannel.type).text,
-                )}
-              >
-                <Hash className="h-5 w-5" aria-hidden />
-              </span>
-            ) : (
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-surface-muted text-ink-muted">
-                <Hash className="h-5 w-5" aria-hidden />
-              </span>
+      <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] bg-background lg:h-dvh lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="grid min-h-dvh min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] bg-surface lg:min-h-0 lg:overflow-hidden">
+          <header
+            className={cn(
+              CHAT_GUTTER,
+              "sticky top-0 z-10 h-16 border-b border-line bg-surface/90 backdrop-blur lg:overflow-hidden",
             )}
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-base font-bold text-ink">
-                {activeChannel?.name ?? "Channels"}
-              </h1>
-              <p className="text-xs text-ink-subtle">
-                {onlineCount.toLocaleString()} online
-              </p>
+          >
+            <div className={cn(CHAT_COLUMN, "flex h-full items-center gap-3")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsChannelListOpen(true)}
+                className="lg:hidden"
+                aria-label="Open channel list"
+              >
+                <Menu className="h-5 w-5" aria-hidden />
+              </Button>
+              {activeChannel ? (
+                <span
+                  className={cn(
+                    "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
+                    channelColor(activeChannel.type).bg,
+                    channelColor(activeChannel.type).text,
+                  )}
+                >
+                  <ChannelGlyph channel={activeChannel} className="size-5" />
+                </span>
+              ) : (
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-muted text-ink-muted">
+                  <ChannelGlyph className="size-5" />
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-base font-bold text-ink">
+                  {activeChannel?.name ?? "Channels"}
+                </h1>
+                <p className="text-xs text-ink-subtle">
+                  {onlineCount.toLocaleString()} online
+                </p>
+              </div>
+              {activeChannel?.toli ? (
+                <ToliBadge name={activeChannel.toli.name} className="hidden sm:inline-flex" />
+              ) : null}
+              <Badge variant="success" className="hidden gap-1 sm:inline-flex">
+                <Wifi className="h-3.5 w-3.5" aria-hidden />
+                Live
+              </Badge>
             </div>
-            {activeChannel?.toli ? (
-              <ToliBadge name={activeChannel.toli.name} className="hidden sm:inline-flex" />
-            ) : null}
-            <Badge variant="success" className="hidden gap-1 sm:inline-flex">
-              <Wifi className="h-3.5 w-3.5" aria-hidden />
-              Live
-            </Badge>
           </header>
 
           <div
             ref={scrollContainerRef}
-            className="chat-scrollbar min-h-0 overflow-y-auto px-4 py-4"
+            className={cn(CHAT_GUTTER, "min-h-0 overflow-y-auto py-4")}
           >
-            <div className="mx-auto flex max-w-3xl flex-col gap-4">
+            <div className={cn(CHAT_COLUMN, "flex flex-col gap-4")}>
               {hasApiError ? (
                 <div className="flex items-start gap-3 rounded-xl border border-warning bg-warning-soft p-3 text-sm text-warning-ink">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -442,12 +467,12 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
               ) : null}
 
               {visibleMessages.map((item) => (
-                <article key={item.id} className="flex gap-3">
+                <article key={item.id} className="flex items-start gap-3">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button
                         type="button"
-                        className="cursor-pointer rounded-full p-0 shadow-none outline-none focus-visible:ring-0"
+                        className="shrink-0 cursor-pointer rounded-full p-0 shadow-none outline-none focus-visible:ring-0"
                         aria-label={`View ${item.sender.publicUserId ?? item.sender.username}'s profile`}
                       >
                         <UserAvatar user={item.sender} size={40} />
@@ -549,8 +574,13 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
             </div>
           </div>
 
-          <footer className="border-t border-line bg-surface p-3">
-            <div className="mx-auto max-w-3xl">
+          <footer
+            className={cn(
+              CHAT_GUTTER,
+              "border-t border-line bg-surface py-3 lg:overflow-hidden",
+            )}
+          >
+            <div className={CHAT_COLUMN}>
               {!isLoggedIn ? (
                 <div className="mb-3 rounded-xl border border-brand-soft bg-brand-soft p-4">
                   <p className="text-sm font-bold text-ink">
@@ -597,7 +627,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                           ? "Your account is muted"
                           : "Type a message"
                   }
-                  className="min-h-11 flex-1 resize-none rounded-xl border border-line bg-surface-muted px-3 py-3 text-sm text-ink placeholder:text-ink-subtle"
+                  className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-line bg-surface-muted px-3 py-3 text-sm text-ink placeholder:text-ink-subtle"
                 />
                 <Button
                   type="button"

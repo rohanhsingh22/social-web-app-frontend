@@ -1,4 +1,4 @@
-import { Facebook, Globe, Linkedin } from "lucide-react";
+import { ArrowRight, Facebook, Globe, Linkedin, LoaderCircle } from "lucide-react";
 import { config } from "@/lib/config";
 import type { AuthProviderInfo } from "@/rtk/auth/auth-api";
 
@@ -8,35 +8,43 @@ const providerIcons: Record<string, React.ComponentType<{ className?: string }>>
   linkedin: Linkedin,
 };
 
-const providerStyles: Record<string, string> = {
-  facebook:
-    "bg-[#1877f2] hover:bg-[#0d5dc8] text-white",
-  google:
-    "bg-surface hover:bg-surface-hover text-ink border border-line",
-  linkedin:
-    "bg-[#0a66c2] hover:bg-[#084d93] text-white",
-};
-
 export function ProviderLoginButton({
   provider,
+  disabled,
+  pending,
+  onContinue,
 }: {
   provider: AuthProviderInfo;
+  disabled: boolean;
+  pending: boolean;
+  onContinue: (providerId: string) => void;
 }) {
   const Icon = providerIcons[provider.id] ?? Globe;
-  const styles = providerStyles[provider.id] ?? "bg-surface-muted hover:bg-surface-hover text-ink border border-line";
 
   function startLogin() {
-    window.location.href = `${config.apiBaseUrl}/auth/${provider.id}`;
+    onContinue(provider.id);
+    window.location.assign(`${config.apiBaseUrl}/auth/${provider.id}`);
   }
 
   return (
     <button
       type="button"
       onClick={startLogin}
-      className={`inline-flex h-11 min-h-[44px] w-full items-center justify-center gap-3 rounded-xl px-4 text-sm font-semibold shadow-sm transition-[transform,box-shadow,background-color] duration-150 ease-out hover:shadow-md active:scale-[0.97] ${styles}`}
+      disabled={disabled}
+      aria-busy={pending}
+      className="grid min-h-13 w-full grid-cols-[1.25rem_minmax(0,1fr)_1.25rem] items-center gap-3 rounded-2xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-brand hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:cursor-wait disabled:hover:border-line-strong disabled:hover:bg-surface"
     >
-      <Icon className="h-5 w-5" aria-hidden />
-      Continue with {provider.displayName}
+      {provider.id === "google" ? (
+        <span className="text-center text-lg font-bold leading-none" aria-hidden="true">G</span>
+      ) : (
+        <Icon className="size-5" aria-hidden />
+      )}
+      <span>{pending ? `Opening ${provider.displayName}…` : `Continue with ${provider.displayName}`}</span>
+      {pending ? (
+        <LoaderCircle className="size-4 justify-self-end text-ink-muted motion-safe:animate-spin" aria-hidden />
+      ) : (
+        <ArrowRight className="size-4 justify-self-end text-ink-muted" aria-hidden />
+      )}
     </button>
   );
 }
