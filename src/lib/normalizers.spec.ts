@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeAuthSession,
   normalizeChannelMessagePage,
+  normalizeDmMessagePage,
   normalizeHomeConnection,
   normalizeHomeConnections,
   normalizeHomeInvitation,
@@ -9,12 +10,51 @@ import {
   normalizeHomeMember,
   normalizeHomeState,
   normalizeHomeVoiceToken,
+  normalizeProfile,
   normalizeProfilePicture,
   normalizeSearchUsers,
   normalizeThoughtPage,
   normalizeToliRef,
 } from "./normalizers";
 import { resolveToliAvatarImage } from "./toli-avatar";
+
+describe("normalizeDmMessagePage", () => {
+  const conversation = {
+    id: "conversation-1",
+    members: [
+      { userId: "viewer", profile: { displayName: "Mira Rao" } },
+      { userId: "peer", profile: { displayName: "Arin Mehta" } },
+    ],
+  };
+  const page = {
+    messages: [{ id: "message-1", body: "Hello" }],
+    pageInfo: { hasMore: true, nextCursor: "older" },
+  };
+
+  it.each([
+    ["nested", { conversation, ...page }],
+    ["flat", { ...conversation, ...page }],
+  ])("reads the recipient from a %s conversation response", (_shape, payload) => {
+    const result = normalizeDmMessagePage({ data: payload }, "viewer");
+
+    expect(result.conversation.id).toBe("conversation-1");
+    expect(result.conversation.members.find(({ isSelf }) => !isSelf)).toMatchObject({
+      userId: "peer",
+      profile: { displayName: "Arin Mehta" },
+    });
+    expect(result.messages).toMatchObject(page.messages);
+    expect(result.pageInfo).toEqual(page.pageInfo);
+  });
+});
+
+describe("normalizeProfile", () => {
+  it("preserves a hidden character in a public profile response", () => {
+    expect(normalizeProfile({ data: { profile: { characterConfig: null } } }).characterConfig)
+      .toBeUndefined();
+    expect(normalizeProfile({ data: { profile: { characterConfig: { gender: "male" } } } }).characterConfig)
+      .toMatchObject({ gender: "male" });
+  });
+});
 
 describe("normalizeThoughtPage", () => {
   it("carries the For You deferred ids through the envelope", () => {

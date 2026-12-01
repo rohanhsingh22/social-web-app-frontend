@@ -14,11 +14,17 @@ import { useDmSocket } from "@/features/direct-messages/use-dm-socket";
 import { type DmErrorPayload } from "@/lib/realtime";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import type { DirectMessage } from "@/types/domain";
+import type { DirectMessage, DmConversationMember } from "@/types/domain";
 
 const DM_MAX_LENGTH = 1000;
 
-export function DmThread({ conversationId }: { conversationId: string }) {
+export function DmThread({
+  conversationId,
+  recipient,
+}: {
+  conversationId: string;
+  recipient?: DmConversationMember["profile"];
+}) {
   const navigate = useNavigate();
   const authQuery = useAuthSession();
   const userId = authQuery.data?.user?.id ?? null;
@@ -43,8 +49,11 @@ export function DmThread({ conversationId }: { conversationId: string }) {
       void markConversationRead({ conversationId });
     }
   }, [conversationId, isLoggedIn, markConversationRead]);
-  const initialMessages = messagesQuery.data?.messages ?? [];
-  const initialPageInfo = messagesQuery.data?.pageInfo ?? {
+  const messagePage = messagesQuery.currentData;
+  const loadingMessages =
+    messagesQuery.isLoading || (messagesQuery.isFetching && !messagePage);
+  const initialMessages = messagePage?.messages ?? [];
+  const initialPageInfo = messagePage?.pageInfo ?? {
     hasMore: false,
     nextCursor: null,
   };
@@ -87,12 +96,11 @@ export function DmThread({ conversationId }: { conversationId: string }) {
     },
   );
 
-  const conversation = messagesQuery.data?.conversation;
-  const otherMember = conversation?.members.find((m) => !m.isSelf);
+  const otherProfile =
+    messagePage?.conversation.members.find((member) => !member.isSelf)?.profile ??
+    recipient;
   const otherUserName =
-    otherMember?.profile.displayName ||
-    otherMember?.profile.username ||
-    "Unknown user";
+    otherProfile?.displayName || otherProfile?.username || "Conversation";
 
   const sendErrorCode = socketError?.code ?? sendState.code;
 
@@ -166,7 +174,7 @@ export function DmThread({ conversationId }: { conversationId: string }) {
   }, [conversationId]);
 
   useEffect(() => {
-    if (!conversationId || messagesQuery.isLoading) {
+    if (!conversationId || loadingMessages) {
       return;
     }
 
@@ -174,7 +182,7 @@ export function DmThread({ conversationId }: { conversationId: string }) {
       hasAutoScrolledRef.current = true;
       scrollToBottom();
     }
-  }, [conversationId, messagesQuery.isLoading]);
+  }, [conversationId, loadingMessages]);
 
   useEffect(() => {
     if (messageState.live.length > 0 && isPinnedToBottomRef.current) {
@@ -319,7 +327,7 @@ export function DmThread({ conversationId }: { conversationId: string }) {
         </button>
         <UserAvatar
           user={
-            otherMember?.profile ?? {
+            otherProfile ?? {
               displayName: otherUserName,
               avatarUrl: null,
             }
@@ -329,8 +337,8 @@ export function DmThread({ conversationId }: { conversationId: string }) {
         <div className="min-w-0 flex-1">
           <h2 className="flex flex-wrap items-center gap-2 truncate text-base font-bold text-ink">
             {otherUserName}
-            {otherMember?.profile.toli ? (
-              <ToliBadge name={otherMember.profile.toli.name} />
+            {otherProfile?.toli ? (
+              <ToliBadge name={otherProfile.toli.name} />
             ) : null}
           </h2>
           <p className="text-xs text-ink-subtle">
@@ -351,14 +359,14 @@ export function DmThread({ conversationId }: { conversationId: string }) {
               variant="ghost"
               size="sm"
               onClick={handleLoadOlder}
-              disabled={messagesQuery.isLoading || loadOlderResult.isFetching}
+              disabled={loadingMessages || loadOlderResult.isFetching}
             >
               {loadOlderResult.isFetching ? "Loading..." : "Load older messages"}
             </Button>
           </div>
         ) : null}
 
-        {messagesQuery.isLoading ? (
+        {loadingMessages ? (
           <div className="space-y-4">
             {[1, 2, 3, 4].map((item) => (
               <div key={item} className="flex gap-3">
@@ -373,7 +381,7 @@ export function DmThread({ conversationId }: { conversationId: string }) {
           </div>
         ) : null}
 
-        {!messagesQuery.isLoading && visibleMessages.length === 0 ? (
+        {!loadingMessages && visibleMessages.length === 0 ? (
           <div className="py-8 text-center">
             <p className="text-sm text-ink-muted">No messages yet.</p>
             <p className="mt-1 text-xs text-ink-subtle">

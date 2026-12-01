@@ -27,6 +27,14 @@ export const accentOptions = [
   { value: "amber", label: "Amber", swatch: "#f59e0b" },
 ] as const;
 
+export function resolveThemeAccent(storedAccent?: string): Accent {
+  return (
+    accentOptions.find(
+      ({ swatch, value }) => swatch === storedAccent || value === storedAccent,
+    )?.value ?? DEFAULT_THEME.accent
+  );
+}
+
 export function readStoredTheme(): ThemeState | null {
   if (typeof window === "undefined") {
     return null;

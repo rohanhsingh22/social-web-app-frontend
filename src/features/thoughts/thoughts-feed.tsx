@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Clock,
   Flame,
   Loader2,
+  MessageCircle,
   PenLine,
   RefreshCw,
-  Trophy,
-  X,
+  Sparkles,
+  UserRound,
+  UsersRound,
 } from "lucide-react";
-import { LockedPanel } from "@/components/common/locked-panel";
-import { AppShell } from "@/components/layout/app-shell";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  SectionPage,
+  SectionScrollRegion,
+} from "@/components/layout/section-page";
 import { useAuthSession } from "@/features/auth/api";
 import {
   useForYouThoughtsQuery,
@@ -19,6 +22,7 @@ import {
   useLazyFreshThoughtsQuery,
   useLazyConnectionsThoughtsQuery,
   useConnectionsThoughtsQuery,
+  useCreateThoughtMutation,
   useLazyMyThoughtsQuery,
   useMyThoughtsQuery,
 } from "@/features/thoughts/api";
@@ -28,11 +32,9 @@ import {
   applyThoughtPatch,
   type ThoughtCardPatch,
 } from "@/features/thoughts/thought-patch";
-import { ThoughtsSidebar } from "@/features/thoughts/thoughts-sidebar";
-import {
-  engagementScore,
-  topHashtags,
-} from "@/features/thoughts/thought-tags";
+import { ThoughtsFeedDetails } from "@/features/thoughts/thoughts-feed-details";
+import { ThoughtsSignIn } from "@/features/thoughts/thoughts-sign-in";
+import { engagementScore, topHashtags } from "@/features/thoughts/thought-tags";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,29 +45,30 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { Thought } from "@/types/domain";
-import logoDark from "@/assets/app-logo/HiRotili Logo Dark.png";
-import logoLight from "@/assets/app-logo/HiRotoli Logo Light.png";
+import { Select } from "@/components/ui/select";
+import { SettingsPanel } from "@/features/settings/settings-panel";
 
-type FeedTab = "for-you" | "fresh" | "connections" | "mine";
 type SortMode = "latest" | "top";
 
 const TABS = [
-  { id: "for-you", label: "For you" },
-  { id: "fresh", label: "Fresh" },
-  { id: "connections", label: "Connections" },
-  { id: "mine", label: "Me" },
+  { id: "for-you", label: "For you", icon: Sparkles },
+  { id: "fresh", label: "Fresh", icon: Flame },
+  { id: "connections", label: "Connections", icon: UsersRound },
+  { id: "mine", label: "Me", icon: UserRound },
 ] as const;
-
-
 
 export function ThoughtsFeed() {
   const authQuery = useAuthSession();
   const isLoggedIn = Boolean(authQuery.data);
-  const sessionProfile = authQuery.data?.profile;
-  const [tab, setTab] = useState<FeedTab>("for-you");
+  const [params] = useSearchParams();
+  const feed = TABS.find(({ id }) => id === params.get("section")) ?? TABS[0];
+  const tab = feed.id;
   const [older, setOlder] = useState<Thought[]>([]);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [createThought, postState] = useCreateThoughtMutation();
   const [fetching, setFetching] = useState(false);
+  const [pageFailed, setPageFailed] = useState(false);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [sort, setSort] = useState<SortMode>("latest");
   // Pagination state beyond the first page. RTK lazy pages land in their
@@ -79,6 +82,7 @@ export function ThoughtsFeed() {
   } | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const composerTriggerRef = useRef<HTMLButtonElement | null>(null);
   const touchStartY = useRef<number | null>(null);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -123,6 +127,11 @@ export function ThoughtsFeed() {
     setOlder([]);
     setNextPage(null);
     setFetching(false);
+    setPageFailed(false);
+    scrollRef.current?.scrollTo({ top: 0 });
+    if (!window.matchMedia("(min-width: 64rem)").matches) {
+      window.scrollTo({ top: 0 });
+    }
   }, [tab]);
 
   // Guards lazy responses that land after a tab switch so page N of one
@@ -130,20 +139,18 @@ export function ThoughtsFeed() {
   const tabRef = useRef(tab);
   tabRef.current = tab;
 
-  const initial = useMemo(
-    () => active.data?.thoughts ?? [],
-    [active.data],
-  );
+  const initial = useMemo(() => active.data?.thoughts ?? [], [active.data]);
   const items = useMemo(() => {
     const known = new Set(initial.map((thought) => thought.id));
-    return [
-      ...initial,
-      ...older.filter((thought) => !known.has(thought.id)),
-    ];
+    return [...initial, ...older.filter((thought) => !known.has(thought.id))];
   }, [initial, older]);
   const firstPageInfo = active.data?.pageInfo;
-  const hasMore = nextPage ? nextPage.hasMore : (firstPageInfo?.hasMore ?? false);
-  const cursor = nextPage ? nextPage.cursor : (firstPageInfo?.nextCursor ?? null);
+  const hasMore = nextPage
+    ? nextPage.hasMore
+    : (firstPageInfo?.hasMore ?? false);
+  const cursor = nextPage
+    ? nextPage.cursor
+    : (firstPageInfo?.nextCursor ?? null);
   const deferredToSend = nextPage
     ? nextPage.deferred
     : (active.data?.deferred ?? []);
@@ -196,6 +203,7 @@ export function ThoughtsFeed() {
 
     const requestTab = tabRef.current;
     setFetching(true);
+    setPageFailed(false);
     try {
       const page =
         requestTab === "fresh"
@@ -226,8 +234,7 @@ export function ThoughtsFeed() {
         ];
       });
     } catch {
-      // RTK surfaces the error on the lazy result; the sentinel stays
-      // mounted so scrolling retries automatically.
+      if (tabRef.current === requestTab) setPageFailed(true);
     } finally {
       if (tabRef.current === requestTab) {
         setFetching(false);
@@ -242,39 +249,68 @@ export function ThoughtsFeed() {
   loadMoreRef.current = loadMore;
 
   useEffect(() => {
-    if (!hasMore || active.isLoading || active.isError || isFiltering) {
+    if (
+      !hasMore ||
+      active.isLoading ||
+      active.isError ||
+      isFiltering ||
+      pageFailed
+    ) {
       return;
     }
     const el = sentinelRef.current;
-    if (!el) {
+    if (!el || typeof IntersectionObserver === "undefined") {
       return;
     }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          void loadMoreRef.current();
-        }
-      },
-      { rootMargin: "600px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasMore, active.isLoading, active.isError, isFiltering, tab, items.length]);
+    const desktopFeed = window.matchMedia("(min-width: 64rem)");
+    let observer: IntersectionObserver | undefined;
 
-  function handlePosted() {
+    const observe = () => {
+      observer?.disconnect();
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry?.isIntersecting) void loadMoreRef.current();
+        },
+        {
+          root: desktopFeed.matches ? scrollRef.current : null,
+          rootMargin: "0px 0px 480px",
+        },
+      );
+      observer.observe(el);
+    };
+
+    observe();
+    desktopFeed.addEventListener("change", observe);
+    return () => {
+      desktopFeed.removeEventListener("change", observe);
+      observer?.disconnect();
+    };
+  }, [
+    hasMore,
+    active.isLoading,
+    active.isError,
+    isFiltering,
+    pageFailed,
+    tab,
+    items.length,
+    cursor,
+  ]);
+
+  async function postThought(body: string) {
+    if (postState.isLoading) return;
+    const result = await createThought({ body });
+    if ("error" in result) return;
+    setDraft("");
     setComposerOpen(false);
-    void active.refetch();
+  }
+
+  function openComposer(event: React.MouseEvent<HTMLButtonElement>) {
+    composerTriggerRef.current = event.currentTarget;
+    setComposerOpen(true);
   }
 
   if (!isLoggedIn) {
-    return (
-      <AppShell>
-        <LockedPanel
-          title="Login required"
-          message="Login to read thoughts, share your own, and join the conversation."
-        />
-      </AppShell>
-    );
+    return <ThoughtsSignIn loading={authQuery.isLoading} />;
   }
 
   // Current scroll offset: body scroll on mobile, feed container on desktop.
@@ -290,8 +326,10 @@ export function ThoughtsFeed() {
       return;
     }
     setRefreshing(true);
+    setPageFailed(false);
     setOlder([]);
     setNextPage(null);
+    scrollRef.current?.scrollTo({ top: 0 });
     try {
       await active.refetch();
     } finally {
@@ -334,416 +372,311 @@ export function ThoughtsFeed() {
     setActiveTag(null);
   }
 
-  const pullProgress = Math.min(pull / PULL_THRESHOLD, 1);
+  const emptyTitle = isFiltering
+    ? "No thoughts match this topic"
+    : tab === "mine"
+      ? "Share your first thought"
+      : tab === "connections"
+        ? "No thoughts from connections yet"
+        : "No thoughts yet";
+  const emptyMessage = isFiltering
+    ? "Choose another topic or clear the filter."
+    : tab === "connections"
+      ? "Posts from your connections will appear here."
+      : "Post a thought to start a conversation.";
 
   return (
-    <AppShell>
-      {/* AppShell locks <main> to h-full + overflow-hidden on desktop,
-          so the feed owns its scroll container (mobile keeps body scroll). */}
-      <div
-        ref={scrollRef}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={() => {
-          touchStartY.current = null;
-          setPull(0);
-        }}
-        className="relative min-h-dvh bg-background lg:h-full lg:overflow-y-auto"
-      >
-        {/* Ambient orbs */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="orb-drift absolute -top-24 left-[8%] h-72 w-72 rounded-full bg-brand/15 blur-3xl" />
-          <div
-            className="orb-drift absolute top-40 right-[4%] h-80 w-80 rounded-full bg-[#5B3FF5]/15 blur-3xl"
-            style={{ animationDelay: "-4s" }}
-          />
-        </div>
+    <SectionPage
+      title="Thoughts"
+      action={
+        <Button
+          type="button"
+          className="settings-action"
+          onClick={openComposer}
+        >
+          <PenLine className="size-4" aria-hidden />
+          {draft ? "Continue draft" : "Write a thought"}
+        </Button>
+      }
+    >
+      <div className="grid min-w-0 gap-4 md:grid-cols-[11.5rem_minmax(0,1fr)] md:gap-6 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:gap-8">
+        <nav
+          aria-label="Thought feeds"
+          className="sticky top-0 z-10 flex min-w-0 gap-0.5 self-start rounded-xl border border-line bg-surface p-1 md:top-4 md:grid md:gap-1 md:border-0 md:bg-transparent md:p-0 lg:static"
+        >
+          {TABS.map(({ id, label, icon: Icon }) => {
+            const next = new URLSearchParams(params);
+            if (id === "for-you") next.delete("section");
+            else next.set("section", id);
+            return (
+              <Link
+                key={id}
+                to={{ search: next.toString() }}
+                aria-current={tab === id ? "page" : undefined}
+                className={cn(
+                  "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-1.5 py-2 text-xs font-semibold transition-colors md:justify-start md:px-3 md:text-sm",
+                  tab === id
+                    ? "bg-brand-soft text-brand-ink"
+                    : "text-ink-muted hover:bg-surface-hover hover:text-ink",
+                )}
+              >
+                <Icon className="hidden size-4 shrink-0 md:block" aria-hidden />
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
 
-        <div className="relative mx-auto flex w-full max-w-[1060px] justify-center">
-          {/* Timeline column */}
-          <div className="min-h-dvh w-full max-w-[640px] lg:min-h-full">
-            <header className="sticky top-0 z-10 border-b border-line/70 bg-background/80 backdrop-blur-md">
-              <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-5">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-ink">
-                    Community · live
-                  </p>
-                  <h1 className="mt-0.5 bg-gradient-to-r from-ink via-ink to-brand-ink bg-clip-text text-[28px] font-extrabold leading-8 tracking-tight text-transparent">
-                    Thoughts
-                  </h1>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void refreshFeed()}
-                  disabled={refreshing || active.isLoading}
-                  aria-label="Refresh feed"
-                  title="Refresh feed"
-                  className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-muted shadow-sm transition hover:text-ink disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                >
-                  <RefreshCw
-                    className={cn(
-                      "h-4 w-4",
-                      (refreshing || active.isFetching) && "animate-spin",
-                    )}
-                    aria-hidden
-                  />
-                </button>
-              </div>
-
-              <nav aria-label="Thought feeds" className="flex px-2">
-                {TABS.map((option) => {
-                  const selected = tab === option.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => setTab(option.id)}
-                      aria-selected={selected}
-                      role="tab"
-                      className="relative flex-1 px-2 py-3.5 text-[15px] transition-colors outline-none hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
-                    >
-                      <span
-                        className={cn(
-                          "inline-block pb-1",
-                          selected
-                            ? "font-bold text-ink"
-                            : "font-medium text-ink-muted",
-                        )}
-                      >
-                        {option.label}
-                      </span>
-                      {selected ? (
-                        <span
-                          aria-hidden
-                          className="absolute inset-x-10 bottom-0 h-1 rounded-full bg-brand"
-                        />
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </nav>
-            </header>
-
-            {/* Pull-to-refresh emblem (touch): the mark grows as you pull,
-                spins while the timeline reloads. */}
-            <div
-              aria-hidden={!(pull > 0 || refreshing)}
-              className="grid place-items-center overflow-hidden transition-[height] duration-150"
-              style={{ height: pull > 0 || refreshing ? 64 : 0 }}
+        <section className="min-w-0 lg:flex lg:min-h-0 lg:flex-col">
+          <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
+            <h2
+              id="thought-feed-title"
+              className="text-xl font-semibold tracking-tight"
             >
-              {refreshing ? (
-                <Loader2
-                  className="h-7 w-7 animate-spin text-brand"
+              {feed.label}
+            </h2>
+            <Button
+              type="button"
+              variant="outline"
+              className="settings-action"
+              onClick={() => void refreshFeed()}
+              disabled={refreshing || active.isLoading}
+              aria-label="Refresh feed"
+            >
+              <RefreshCw
+                className={cn(
+                  "size-4",
+                  refreshing && "motion-safe:animate-spin",
+                )}
+                aria-hidden
+              />
+              Refresh
+            </Button>
+          </div>
+          <div className="mb-3 grid shrink-0 grid-cols-2 items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2 sm:flex sm:flex-wrap sm:px-4">
+            <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-muted sm:flex-row sm:items-center sm:gap-2">
+              Sort
+              <Select
+                value={sort}
+                onChange={(event) =>
+                  setSort(event.target.value === "top" ? "top" : "latest")
+                }
+                className="h-9 min-h-9 rounded-lg shadow-none max-md:min-h-11 max-sm:pr-7"
+              >
+                <option value="latest">
+                  {tab === "for-you" ? "Recommended" : "Latest"}
+                </option>
+                <option value="top">Top loaded</option>
+              </Select>
+            </label>
+            {(tags.length > 0 || activeTag) && (
+              <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-muted sm:flex-row sm:items-center sm:gap-2">
+                Topic
+                <Select
+                  value={activeTag ?? ""}
+                  onChange={(event) => setActiveTag(event.target.value || null)}
+                  className="h-9 min-h-9 max-w-[11rem] rounded-lg shadow-none max-md:min-h-11 max-sm:pr-7"
+                >
+                  <option value="">All topics</option>
+                  {activeTag && !tags.some(([tag]) => tag === activeTag) && (
+                    <option value={activeTag}>#{activeTag}</option>
+                  )}
+                  {tags.map(([tag, count]) => (
+                    <option key={tag} value={tag}>
+                      #{tag} ({count})
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+            {isFiltering && (
+              <span className="col-span-2 text-xs text-ink-muted" role="status">
+                {visible.length} loaded{" "}
+                {visible.length === 1 ? "match" : "matches"}
+              </span>
+            )}
+          </div>
+
+          <SectionScrollRegion
+            ref={scrollRef}
+            labelledBy="thought-feed-title"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={() => {
+              touchStartY.current = null;
+              setPull(0);
+            }}
+          >
+            {pull > 0 || refreshing ? (
+              <div
+                className="mb-3 flex items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm text-ink-muted"
+                role="status"
+              >
+                <RefreshCw
+                  className={cn(
+                    "size-4",
+                    refreshing && "motion-safe:animate-spin",
+                  )}
                   aria-hidden
                 />
-              ) : (
-                <>
-                  <img
-                    src={logoLight}
-                    alt=""
-                    aria-hidden
-                    className="h-8 w-8 object-contain dark:hidden"
-                    style={{
-                      transform: `scale(${0.5 + pullProgress * 0.5})`,
-                      opacity: 0.4 + pullProgress * 0.6,
-                    }}
-                  />
-                  <img
-                    src={logoDark}
-                    alt=""
-                    aria-hidden
-                    className="hidden h-8 w-8 object-contain dark:block"
-                    style={{
-                      transform: `scale(${0.5 + pullProgress * 0.5})`,
-                      opacity: 0.4 + pullProgress * 0.6,
-                    }}
-                  />
-                </>
-              )}
-            </div>
-            {refreshing ? (
-              <span role="status" className="sr-only">
-                Refreshing feed…
-              </span>
-            ) : null}
-
-            {/* Composer prompt */}
-            <button
-              type="button"
-              onClick={() => setComposerOpen(true)}
-              className="mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 text-left transition-colors duration-150 outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              {sessionProfile ? (
-                <UserAvatar user={sessionProfile} size={40} />
-              ) : (
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink">
-                  <PenLine className="h-4 w-4" aria-hidden />
-                </span>
-              )}
-              <span className="text-lg text-ink-subtle">
-                What&apos;s happening?
-              </span>
-            </button>
-
-            {/* Hashtag filter chips */}
-            {tags.length > 0 && !active.isLoading ? (
-              <div
-                aria-label="Filter by hashtag"
-                className="flex gap-2 overflow-x-auto px-4 pb-1 pt-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              >
-                {tags.map(([tag, count]) => {
-                  const selected = activeTag === tag;
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => setActiveTag(selected ? null : tag)}
-                      aria-pressed={selected}
-                      className={cn(
-                        "shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold shadow-sm transition-all outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-95",
-                        selected
-                          ? "border-brand bg-brand text-on-brand shadow-md shadow-brand/25"
-                          : "border-line bg-surface/80 text-ink-muted backdrop-blur hover:border-brand/40 hover:text-ink",
-                      )}
-                    >
-                      #{tag} · {count}
-                    </button>
-                  );
-                })}
+                {refreshing
+                  ? "Refreshing feed…"
+                  : pull >= PULL_THRESHOLD
+                    ? "Release to refresh"
+                    : "Pull to refresh"}
               </div>
             ) : null}
-
-            {/* Sort + result meta */}
-            <div className="flex items-center justify-between px-4 pb-1 pt-3">
-              <div
-                role="group"
-                aria-label="Sort thoughts"
-                className="flex gap-1 rounded-full border border-line bg-surface/80 p-1 shadow-sm backdrop-blur"
-              >
-                {(
-                  [
-                    {
-                      id: "latest",
-                      label: "Latest",
-                      icon: Clock,
-                      hint: "Newest first, from the thoughts already loaded",
-                    },
-                    {
-                      id: "top",
-                      label: "Top",
-                      icon: Flame,
-                      hint: "Most loved first, from the thoughts already loaded",
-                    },
-                  ] as const
-                ).map((option) => {
-                  const Icon = option.icon;
-                  const selected = sort === option.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => setSort(option.id)}
-                      aria-pressed={selected}
-                      title={option.hint}
-                      className={cn(
-                        "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-brand",
-                        selected
-                          ? "bg-ink text-background shadow"
-                          : "text-ink-muted hover:text-ink",
-                      )}
-                    >
-                      <Icon className="h-3.5 w-3.5" aria-hidden />
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {isFiltering ? (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="flex items-center gap-1 rounded-full text-[13px] font-semibold text-brand-ink hover:underline outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden />
-                  Clear ({visible.length})
-                </button>
-              ) : (
-                <span className="flex items-center gap-1.5 text-[13px] text-ink-subtle">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
-                  Live
-                </span>
-              )}
-            </div>
-
-            <div className="grid gap-4 px-4 pb-28 pt-3">
+            <div className="grid gap-3 sm:gap-4">
+              {items.length > 0 && <ThoughtsFeedDetails thoughts={items} />}
               {active.isLoading ? (
-                [1, 2, 3].map((item) => (
-                  <div
-                    key={item}
-                    className="rounded-2xl border border-line bg-surface p-5"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Skeleton className="h-11 w-11 rounded-full" />
-                      <div className="flex-1 space-y-2">
-                        <Skeleton className="h-4 w-32 rounded-full" />
-                        <Skeleton className="h-3 w-24 rounded-full" />
+                <div className="grid gap-3" role="status">
+                  <span className="sr-only">Loading thoughts</span>
+                  {[1, 2, 3].map((item) => (
+                    <div
+                      key={item}
+                      className="rounded-xl border border-line bg-surface p-4"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="size-10 rounded-full" />
+                        <div className="space-y-2">
+                          <Skeleton className="h-3 w-32" />
+                          <Skeleton className="h-3 w-24" />
+                        </div>
                       </div>
+                      <Skeleton className="mt-3 h-3 w-4/5" />
+                      <Skeleton className="mt-2 h-3 w-2/3" />
                     </div>
-                    <Skeleton className="mt-3 h-4 w-full rounded-full" />
-                    <Skeleton className="mt-2 h-4 w-2/3 rounded-full" />
-                  </div>
-                ))
+                  ))}
+                </div>
               ) : null}
-
-              {active.isError ? (
-                <div className="rounded-2xl border border-warning bg-warning-soft p-8 text-center">
-                  <p className="text-[15px] font-bold text-warning-ink">
-                    Something went wrong.
-                  </p>
-                  <p className="mt-1 text-sm text-ink-muted">
-                    Thoughts couldn&apos;t load. Pull down or try again.
+              {active.isError && (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4"
+                  role="alert"
+                >
+                  <p className="text-sm text-ink-muted">
+                    Couldn’t load thoughts.
                   </p>
                   <Button
                     type="button"
-                    size="sm"
-                    className="mt-4 rounded-full"
+                    variant="outline"
+                    className="settings-action"
                     onClick={() => void active.refetch()}
                   >
                     Try again
                   </Button>
                 </div>
-              ) : null}
-
-              {!active.isLoading && !active.isError && visible.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-line-strong bg-surface p-10 text-center">
-                  <p className="text-xl font-extrabold text-ink">
-                    {isFiltering
-                      ? "No matches"
-                      : tab === "mine"
-                        ? "Share your first thought"
-                        : tab === "connections"
-                          ? "No thoughts from connections yet"
-                          : "Welcome to Thoughts"}
-                  </p>
-                  <p className="mx-auto mt-2 max-w-sm text-[15px] text-ink-muted">
-                    {isFiltering
-                      ? "Try a different hashtag or clear the filter."
-                      : tab === "mine"
-                        ? "When you post, it will show up here."
-                        : tab === "connections"
-                          ? "Thoughts from people you connect with will appear here."
-                          : "Be the first to share one with the community."}
-                  </p>
-                  {isFiltering ? (
+              )}
+              {!active.isLoading && !active.isError && visible.length === 0 && (
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-muted text-ink-muted">
+                    <MessageCircle className="size-5" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">{emptyTitle}</p>
+                    <p className="mt-0.5 text-sm text-ink-muted">
+                      {emptyMessage}
+                    </p>
+                  </div>
+                  {isFiltering && (
                     <Button
                       type="button"
-                      size="sm"
                       variant="outline"
-                      className="mt-4 rounded-full"
+                      className="settings-action"
                       onClick={clearFilters}
                     >
-                      Clear filters
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      className="mt-5 rounded-full px-6 text-[15px] font-bold"
-                      onClick={() => setComposerOpen(true)}
-                    >
-                      Post a thought
+                      Clear filter
                     </Button>
                   )}
                 </div>
-              ) : null}
+              )}
 
-              {spotlight ? (
-                <div className="overflow-hidden rounded-2xl border-2 border-brand bg-surface">
-                  <div className="rounded-[calc(1rem-2px)] bg-surface">
-                    <p className="flex items-center gap-2 px-5 pb-0 pt-4 text-[13px] font-extrabold uppercase tracking-wider text-brand-ink">
-                      <Trophy className="h-4 w-4" aria-hidden />
-                      Top thought
-                    </p>
-                    <ThoughtCard
-                      thought={spotlight}
-                      spotlight
-                      onPatch={patchOlder}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {list.map((thought, position) => (
+              {spotlight && (
+                <SettingsPanel title="Top thought">
+                  <ThoughtCard
+                    thought={spotlight}
+                    spotlight
+                    onPatch={patchOlder}
+                  />
+                </SettingsPanel>
+              )}
+              {list.map((thought) => (
                 <ThoughtCard
                   key={`${tab}-${thought.id}`}
                   thought={thought}
-                  index={position}
                   onPatch={patchOlder}
                 />
               ))}
 
-              {hasMore && !isFiltering ? (
-                <div
-                  ref={sentinelRef}
-                  aria-hidden
-                  className="flex justify-center py-4"
-                >
-                  {fetching ? (
-                    <Loader2
-                      className="h-6 w-6 animate-spin text-brand"
-                      aria-hidden
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-              {fetching ? (
-                <span role="status" className="sr-only">
-                  Loading more thoughts…
-                </span>
-              ) : null}
-              {!hasMore && !active.isLoading && visible.length > 0 ? (
-                <p className="py-2 text-center text-sm text-ink-subtle">
-                  You&apos;re all caught up.
-                </p>
-              ) : null}
+              {hasMore &&
+                !isFiltering &&
+                !active.isLoading &&
+                !active.isError && (
+                  <div
+                    ref={sentinelRef}
+                    className="flex flex-wrap items-center justify-center gap-2 py-2"
+                  >
+                    {pageFailed && (
+                      <p className="text-sm text-ink-muted" role="alert">
+                        Couldn’t load more thoughts.
+                      </p>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="settings-action"
+                      disabled={fetching}
+                      onClick={() => void loadMore()}
+                    >
+                      {fetching && (
+                        <Loader2
+                          className="size-4 motion-safe:animate-spin"
+                          aria-hidden
+                        />
+                      )}
+                      {fetching
+                        ? "Loading…"
+                        : pageFailed
+                          ? "Try again"
+                          : "Load more"}
+                    </Button>
+                  </div>
+                )}
+              {!hasMore &&
+                !active.isLoading &&
+                !isFiltering &&
+                visible.length > 0 && (
+                  <p className="py-1 text-center text-xs text-ink-muted">
+                    You’re all caught up.
+                  </p>
+                )}
             </div>
-          </div>
+          </SectionScrollRegion>
+        </section>
+      </div>
 
-          <ThoughtsSidebar
-            thoughts={items}
-            activeTag={activeTag}
-            onSelectTag={setActiveTag}
-          />
-        </div>
-
-        {/* Compose FAB */}
-        <button
-          type="button"
-          onClick={() => setComposerOpen(true)}
-          aria-label="New thought"
-          className="fixed bottom-20 right-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-brand text-on-brand shadow-xl shadow-brand/30 transition hover:scale-105 hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 active:scale-95 lg:bottom-8 lg:right-8"
-        >
-          <PenLine className="h-6 w-6" aria-hidden />
-        </button>
-
-        {/* Composer modal */}
-        <Dialog
-          open={composerOpen}
-          onOpenChange={(next) => {
-            if (!next) {
-              setComposerOpen(false);
+      <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
+        <DialogContent
+          className="max-w-lg gap-3 rounded-xl p-5 sm:rounded-xl sm:p-6"
+          onCloseAutoFocus={(event) => {
+            if (composerTriggerRef.current?.isConnected) {
+              event.preventDefault();
+              composerTriggerRef.current.focus();
             }
           }}
         >
-          <DialogContent className="max-w-lg">
-            <DialogTitle>New thought</DialogTitle>
-            <DialogDescription>
-              Share what&apos;s on your mind — up to 1000 characters.
-            </DialogDescription>
-            <ThoughtComposer onPosted={handlePosted} />
-          </DialogContent>
-        </Dialog>
-      </div>
-    </AppShell>
+          <DialogTitle className="pr-12">Write a thought</DialogTitle>
+          <DialogDescription>Share up to 1,000 characters.</DialogDescription>
+          <ThoughtComposer
+            body={draft}
+            onBodyChange={setDraft}
+            onSubmit={postThought}
+            posting={postState.isLoading}
+            failed={postState.isError}
+          />
+        </DialogContent>
+      </Dialog>
+    </SectionPage>
   );
 }

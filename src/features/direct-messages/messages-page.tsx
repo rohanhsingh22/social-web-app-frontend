@@ -1,11 +1,13 @@
-import { useParams } from "react-router-dom";
-import { LockedPanel } from "@/components/common/locked-panel";
+import { Link, useParams } from "react-router-dom";
 import { EmptyState } from "@/components/common/empty-state";
 import { AppShell } from "@/components/layout/app-shell";
+import { SectionPage } from "@/components/layout/section-page";
+import { Button } from "@/components/ui/button";
 import { useAuthSession } from "@/features/auth/api";
 import { useDmConversations } from "@/features/direct-messages/api";
 import { ConversationList } from "@/features/direct-messages/conversation-list";
 import { DmThread } from "@/features/direct-messages/dm-thread";
+import { SettingsPanel } from "@/features/settings/settings-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function MessagesPage() {
@@ -16,16 +18,32 @@ export function MessagesPage() {
   const { conversationId } = useParams<{ conversationId?: string }>();
 
   const conversationsQuery = useDmConversations(userId);
-  const conversations = conversationsQuery.data ?? [];
+  const conversations = conversationsQuery.currentData ?? [];
+  const selectedConversation = conversations.find(
+    ({ id }) => id === conversationId,
+  );
 
-  if (!isLoggedIn) {
+  if (authQuery.isLoading || !isLoggedIn) {
     return (
-      <AppShell>
-        <LockedPanel
-          title="Login required"
-          message="Login to view your messages and start conversations."
-        />
-      </AppShell>
+      <SectionPage title="Messages">
+        {authQuery.isLoading ? (
+          <div role="status">
+            <span className="sr-only">Checking your session</span>
+            <Skeleton className="h-36 rounded-xl" />
+          </div>
+        ) : (
+          <SettingsPanel
+            title="Sign in to view messages"
+            description="Read and send private messages with your connections."
+          >
+            <div className="p-4">
+              <Button asChild className="settings-action">
+                <Link to="/login">Sign in</Link>
+              </Button>
+            </div>
+          </SettingsPanel>
+        )}
+      </SectionPage>
     );
   }
 
@@ -66,7 +84,10 @@ export function MessagesPage() {
         {/* Chat thread / empty state */}
         <main className="flex-1 overflow-hidden">
           {conversationId ? (
-            <DmThread conversationId={conversationId} />
+            <DmThread
+              conversationId={conversationId}
+              recipient={selectedConversation?.otherUser.profile}
+            />
           ) : (
             <div className="flex h-full min-h-0 items-center justify-center p-6">
               <EmptyState

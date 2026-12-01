@@ -1,8 +1,8 @@
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { Users } from "lucide-react";
-import { LockedPanel } from "@/components/common/locked-panel";
 import { AppShell } from "@/components/layout/app-shell";
+import { SectionPage } from "@/components/layout/section-page";
 import { HomeConnectionsDialog } from "@/components/home/home-connections-dialog";
 import { HomeControls } from "@/components/home/home-controls";
 import {
@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { useAuthSession } from "@/features/auth/api";
 import { useHome } from "@/features/home/use-home";
+import { SettingsPanel } from "@/features/settings/settings-panel";
 import { useHomeWorldQuery } from "@/rtk/character/character-api";
 import { useMyToliChannel } from "@/features/toli/api";
 import type { HomeMember } from "@/types/domain";
@@ -95,7 +96,31 @@ export default function HomePage() {
   const toliName = profile?.toli?.name;
   const toliChannelQuery = useMyToliChannel(isLoggedIn && hasToli);
 
-  if (authQuery.isLoading || (isLoggedIn && homeQuery.isLoading)) {
+  if (authQuery.isLoading || !isLoggedIn) {
+    return (
+      <SectionPage title="Home">
+        {authQuery.isLoading ? (
+          <div role="status">
+            <span className="sr-only">Checking your session</span>
+            <Skeleton className="h-36 rounded-xl" />
+          </div>
+        ) : (
+          <SettingsPanel
+            title="Sign in to view Home"
+            description="Visit your 3D space, see your character, and access your Toli room."
+          >
+            <div className="p-4">
+              <Button asChild className="settings-action">
+                <Link to="/login">Sign in</Link>
+              </Button>
+            </div>
+          </SettingsPanel>
+        )}
+      </SectionPage>
+    );
+  }
+
+  if (homeQuery.isLoading) {
     return (
       <AppShell>
         <section className="grid min-h-dvh place-items-center px-4">
@@ -108,17 +133,6 @@ export default function HomePage() {
             </span>
           </div>
         </section>
-      </AppShell>
-    );
-  }
-
-  if (!isLoggedIn) {
-    return (
-      <AppShell>
-        <LockedPanel
-          title="Login required"
-          message="Login to see your home, character, and Toli room."
-        />
       </AppShell>
     );
   }

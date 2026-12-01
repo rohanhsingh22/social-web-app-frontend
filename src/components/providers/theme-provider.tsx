@@ -74,7 +74,7 @@ import {
   applyTheme,
   readStoredTheme,
   writeStoredTheme,
-  accentOptions,
+  resolveThemeAccent,
   type ThemeState,
 } from "@/lib/theme";
 
@@ -167,14 +167,9 @@ export function ThemeProvider({
       return;
     }
 
-    const accentValue =
-      accentOptions.find(
-        (accent) => accent.swatch === settings.accentColor,
-      )?.value ?? "rose";
-
     const serverTheme: ThemeState = {
       mode: settings.theme,
-      accent: accentValue,
+      accent: resolveThemeAccent(settings.accentColor),
     };
 
     /*

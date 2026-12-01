@@ -1,0 +1,358 @@
+import { useState } from "react";
+import { BadgeCheck, Ban, Check, Ellipsis, Flag, X } from "lucide-react";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  ReportDialog,
+  type ReportTarget,
+} from "@/components/safety/report-dialog";
+import { useAuthSession } from "@/features/auth/api";
+import {
+  formatMonthYear,
+  PROFILE_ACTION,
+} from "@/features/profile/profile-presentation";
+import {
+  useAcceptRequestMutation,
+  useCancelRequestMutation,
+  useCreateConnectionRequestMutation,
+  useRejectRequestMutation,
+} from "@/rtk/connections/connections-api";
+import {
+  useBlockUserMutation,
+  useBlocksQuery,
+  useUnblockUserMutation,
+} from "@/rtk/safety/safety-api";
+import { useSearchUsersQuery } from "@/rtk/users/users-api";
+
+function formatFriendship(iso: string | null | undefined): string | null {
+  if (!iso) {
+    return null;
+  }
+  const elapsed = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(elapsed) || elapsed < 0) {
+    return null;
+  }
+  const days = Math.floor(elapsed / 86400000);
+  if (days <= 0) {
+    return "Connected today";
+  }
+  return `Friends for ${days} day${days === 1 ? "" : "s"}`;
+}
+
+export function ConnectionWidget({ publicUserId }: { publicUserId: string }) {
+  // Like the connections lists, this polls lightly + refetches on mount:
+  // the peer's actions (cancel/accept) arrive with no socket push yet.
+  const searchQuery = useSearchUsersQuery(publicUserId, {
+    pollingInterval: 10_000,
+    refetchOnMountOrArgChange: true,
+  });
+  const [createRequest, createState] = useCreateConnectionRequestMutation();
+  const [acceptRequest, acceptState] = useAcceptRequestMutation();
+  const [rejectRequest, rejectState] = useRejectRequestMutation();
+  const [cancelRequest, cancelState] = useCancelRequestMutation();
+  const [error, setError] = useState<string | null>(null);
+
+  const authQuery = useAuthSession();
+  const sessionPublicId = authQuery.data?.user?.publicUserId;
+  const isSelf =
+    Boolean(sessionPublicId) &&
+    publicUserId.toUpperCase() === sessionPublicId!.toUpperCase();
+
+  const connection =
+    searchQuery.currentData?.users.find((user) =>
+      [user.publicUserId, user.profile.publicUserId].some(
+        (id) => id?.toUpperCase() === publicUserId.toUpperCase(),
+      ),
+    )?.connection ?? null;
+  const busy =
+    createState.isLoading ||
+    acceptState.isLoading ||
+    rejectState.isLoading ||
+    cancelState.isLoading ||
+    searchQuery.isFetching;
+
+  async function run(action: () => Promise<unknown>, fallbackError: string) {
+    setError(null);
+    try {
+      await action();
+      // accept/reject/cancel only invalidate ["Connections"], so refresh the
+      // status lookup explicitly (create already invalidates UserSearch too;
+      // a second refresh is harmless).
+      await searchQuery.refetch();
+    } catch {
+      setError(fallbackError);
+      await searchQuery.refetch();
+    }
+  }
+
+  const loading = searchQuery.isLoading && !connection;
+
+  // Never show connection actions for yourself (e.g. opening your own
+  // /profile/:publicUserId link).
+  if (isSelf) {
+    return null;
+  }
+
+  if (loading) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled
+        className={PROFILE_ACTION}
+      >
+        Loading...
+      </Button>
+    );
+  }
+
+  // No row, or a dead row (declined/cancelled/blocked) — a fresh request
+  // reuses the row server-side.
+  if (
+    !connection ||
+    connection.status === "rejected" ||
+    connection.status === "cancelled" ||
+    connection.status === "blocked"
+  ) {
+    return (
+      <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+        <Button
+          type="button"
+          disabled={busy}
+          size="sm"
+          className={PROFILE_ACTION}
+          onClick={() =>
+            void run(
+              () => createRequest({ receiverUserId: publicUserId }).unwrap(),
+              "Could not send the request. Please try again.",
+            )
+          }
+        >
+          {createState.isLoading ? "Sending..." : "Connect"}
+        </Button>
+        {error ? (
+          <p
+            className="max-w-55 text-xs text-danger-ink sm:text-right"
+            role="alert"
+          >
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (connection.status === "accepted") {
+    const duration = formatFriendship(
+      connection.updatedAt ?? connection.createdAt,
+    );
+    const since = formatMonthYear(
+      connection.updatedAt ?? connection.createdAt ?? undefined,
+    );
+    return (
+      <div className="flex shrink-0 flex-col items-stretch gap-1.5 sm:items-end">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1.5 text-xs font-semibold text-success-ink">
+          <BadgeCheck className="h-4 w-4" aria-hidden />
+          Connected
+        </span>
+        {duration || since ? (
+          <p className="text-[11px] text-ink-subtle">
+            {duration}
+            {duration && since ? " · " : ""}
+            {since ? `since ${since}` : ""}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  // Pending request.
+  if (connection.direction === "received") {
+    return (
+      <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            disabled={busy}
+            size="sm"
+            className={PROFILE_ACTION}
+            onClick={() =>
+              void run(
+                () => acceptRequest(connection.id).unwrap(),
+                "Could not accept the request. Please try again.",
+              )
+            }
+          >
+            {acceptState.isLoading ? "Accepting..." : "Accept"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            size="sm"
+            className={PROFILE_ACTION}
+            onClick={() =>
+              void run(
+                () => rejectRequest(connection.id).unwrap(),
+                "Could not decline the request. Please try again.",
+              )
+            }
+          >
+            Decline
+          </Button>
+        </div>
+        <p className="text-[11px] text-ink-subtle">Wants to connect with you</p>
+        {error ? (
+          <p
+            className="max-w-55 text-xs text-danger-ink sm:text-right"
+            role="alert"
+          >
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink-muted">
+        <Check className="h-4 w-4" aria-hidden />
+        Request sent
+      </span>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          void run(
+            () => cancelRequest(connection.id).unwrap(),
+            "Could not cancel the request. Please try again.",
+          )
+        }
+        className="inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50 pointer-coarse:min-h-11"
+      >
+        <X className="h-3 w-3" aria-hidden />
+        {cancelState.isLoading ? "Cancelling..." : "Cancel request"}
+      </button>
+      {error ? (
+        <p
+          className="max-w-55 text-xs text-danger-ink sm:text-right"
+          role="alert"
+        >
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function ProfileSafetyMenu({
+  publicUserId,
+  username,
+}: {
+  publicUserId: string;
+  username: string;
+}) {
+  const blocksQuery = useBlocksQuery();
+  const [blockUser, blockState] = useBlockUserMutation();
+  const [unblockUser, unblockState] = useUnblockUserMutation();
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const [error, setError] = useState("");
+  const blocked = (blocksQuery.data ?? []).some(({ blockedUser }) => {
+    const blockedId =
+      blockedUser.publicUserId ?? blockedUser.profile?.publicUserId;
+    return blockedId
+      ? blockedId.toUpperCase() === publicUserId.toUpperCase()
+      : Boolean(username && blockedUser.profile?.username === username);
+  });
+  const busy = blockState.isLoading || unblockState.isLoading;
+
+  async function setBlocked(next: boolean) {
+    setError("");
+    try {
+      if (next) {
+        await blockUser({ blockedUserId: publicUserId }).unwrap();
+      } else {
+        await unblockUser(publicUserId).unwrap();
+      }
+    } catch {
+      setError(
+        next
+          ? "Couldn’t block this user. Try again."
+          : "Couldn’t unblock this user. Try again.",
+      );
+    } finally {
+      setConfirmBlock(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-1 sm:items-end">
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="aspect-square rounded-lg px-0 shadow-none max-md:min-h-11 pointer-coarse:min-h-11"
+            aria-label="Profile actions"
+            disabled={busy}
+          >
+            <Ellipsis className="size-4" aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onSelect={() => setReportTarget({ targetUserId: publicUserId })}
+          >
+            <Flag className="size-4" aria-hidden /> Report user
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={blocksQuery.isLoading || blocksQuery.isError}
+            onSelect={() =>
+              blocked ? void setBlocked(false) : setConfirmBlock(true)
+            }
+          >
+            <Ban className="size-4" aria-hidden />{" "}
+            {blocked ? "Unblock user" : "Block user"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {error && (
+        <p
+          className="max-w-48 text-xs text-danger-ink sm:text-right"
+          role="alert"
+        >
+          {error}
+        </p>
+      )}
+      <ReportDialog
+        target={reportTarget}
+        title="Report this user"
+        onClose={() => setReportTarget(null)}
+      />
+      {confirmBlock && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!busy) setConfirmBlock(open);
+          }}
+          title="Block this user?"
+          description="You can unblock them in Privacy & safety settings."
+          confirmLabel="Block user"
+          destructive
+          confirming={busy}
+          onConfirm={() => void setBlocked(true)}
+        />
+      )}
+    </div>
+  );
+}
