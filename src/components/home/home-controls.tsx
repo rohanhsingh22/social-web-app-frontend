@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mic, MicOff, PhoneOff, Volume2, VolumeX } from "lucide-react";
+import { Mic, MicOff, PhoneOff, Users, Volume2, VolumeX } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuthSession } from "@/features/auth/api";
@@ -11,6 +11,11 @@ import {
 import { homeErrorMessage } from "@/features/home/home-errors";
 import { useHomeVoiceContext } from "@/features/home/voice/use-home-voice-context";
 import type { HomeMember } from "@/types/domain";
+import { cn } from "@/lib/utils";
+
+const controlClass =
+  "rounded-full border border-white/15 bg-[#1a191b]/90 text-[#f5eee6] shadow-md backdrop-blur-sm hover:bg-[#383239] hover:text-white";
+const warningClass = "bg-[#8e473c] hover:bg-[#a85549]";
 
 // Minimal Home controls (spec #83): mute, speaker, leave — plus owner-only
 // removal. No room ids, servers, or connection internals surface here.
@@ -28,8 +33,7 @@ export function HomeControls() {
 
   const myRole = home?.members.find((m) => m.userId === userId)?.role;
   const isOwner = myRole === "OWNER";
-  const removable =
-    home?.members.filter((m) => m.userId !== userId) ?? [];
+  const removable = home?.members.filter((m) => m.userId !== userId) ?? [];
   const voiceFailed =
     voice.connectionState === "disconnected" && voice.error !== null;
 
@@ -65,9 +69,12 @@ export function HomeControls() {
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="pointer-events-auto relative flex max-w-full flex-col items-center gap-1.5">
       {voice.error && (
-        <p role="alert" className="text-center text-xs text-danger-ink">
+        <p
+          role="alert"
+          className="rounded-md bg-[#1a191b]/95 px-2 py-1 text-center text-xs text-[#ffb0a0]"
+        >
           {homeErrorMessage(voice.error)}{" "}
           {voiceFailed && (
             <button
@@ -81,14 +88,18 @@ export function HomeControls() {
         </p>
       )}
       {actionError !== null && (
-        <p role="alert" className="text-center text-xs text-danger-ink">
+        <p
+          role="alert"
+          className="rounded-md bg-[#1a191b]/95 px-2 py-1 text-center text-xs text-[#ffb0a0]"
+        >
           {homeErrorMessage(actionError)}
         </p>
       )}
       <div className="flex items-center justify-center gap-2">
         <Button
           size="icon"
-          variant={voice.isMuted ? "destructive" : "outline"}
+          variant="outline"
+          className={cn(controlClass, voice.isMuted && warningClass)}
           aria-label={voice.isMuted ? "Unmute microphone" : "Mute microphone"}
           aria-pressed={!voice.isMuted}
           onClick={() => voice.toggleMute()}
@@ -102,7 +113,10 @@ export function HomeControls() {
         <Button
           size="icon"
           variant="outline"
-          aria-label={voice.isSpeakerEnabled ? "Mute speaker" : "Enable speaker"}
+          className={controlClass}
+          aria-label={
+            voice.isSpeakerEnabled ? "Mute speaker" : "Enable speaker"
+          }
           aria-pressed={voice.isSpeakerEnabled}
           onClick={() => voice.toggleSpeaker()}
         >
@@ -115,13 +129,52 @@ export function HomeControls() {
         <Button
           size="icon"
           variant="outline"
+          className={cn(controlClass, warningClass)}
           aria-label="Leave Home"
           onClick={() => setLeaveOpen(true)}
         >
           <PhoneOff className="h-4 w-4" aria-hidden />
         </Button>
+        {isOwner && removable.length > 0 && (
+          <details>
+            <summary
+              aria-label="Manage Home members"
+              className={cn(
+                controlClass,
+                "grid size-11 cursor-pointer list-none place-items-center [&::-webkit-details-marker]:hidden",
+              )}
+            >
+              <Users className="size-4" aria-hidden />
+            </summary>
+            <ul
+              className="absolute inset-x-0 bottom-full mb-2 max-h-48 overflow-y-auto rounded-xl border border-white/15 bg-[#1a191b]/95 px-2 shadow-xl divide-y divide-white/10"
+              aria-label="Home members"
+            >
+              {removable.map((member) => (
+                <li
+                  key={member.userId}
+                  className="flex items-center justify-between gap-2 py-1.5"
+                >
+                  <span className="truncate text-sm">{member.displayName}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-[#f5eee6] hover:bg-white/10 hover:text-white"
+                    aria-label={`Remove ${member.displayName} from Home`}
+                    onClick={() => setRemoveTarget(member)}
+                  >
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
-      <p className="text-center text-xs text-ink-subtle" aria-live="polite">
+      <p
+        className="rounded-md bg-[#1a191b]/85 px-2 py-0.5 text-center text-xs text-[#e2d8cf]"
+        aria-live="polite"
+      >
         {voice.connectionState === "connected"
           ? "Voice connected"
           : voice.connectionState === "connecting" || voice.rejoining
@@ -130,33 +183,6 @@ export function HomeControls() {
               ? "Reconnecting…"
               : "Voice disconnected"}
       </p>
-      {isOwner && removable.length > 0 && (
-        <div className="mx-auto w-full max-w-sm rounded-2xl border border-line bg-surface p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            Members
-          </p>
-          <ul className="mt-1 divide-y divide-line">
-            {removable.map((member) => (
-              <li
-                key={member.userId}
-                className="flex items-center justify-between gap-2 py-1.5"
-              >
-                <span className="truncate text-sm text-ink">
-                  {member.displayName}
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Remove ${member.displayName} from Home`}
-                  onClick={() => setRemoveTarget(member)}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       <ConfirmDialog
         open={leaveOpen}
         onOpenChange={setLeaveOpen}

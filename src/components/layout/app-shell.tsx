@@ -94,7 +94,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // fetch and pass it explicitly — otherwise desktop never shows "My Toli".
   // Gate on the nested ref or the scalar id (session shapes vary).
   const hasToli = Boolean(profile?.toli ?? profile?.toliId);
-  const toliChannelQuery = useMyToliChannel(Boolean(authQuery.data) && hasToli);
+  const showToliChannel =
+    pathname.replace(/\/$/, "") !== "/home" &&
+    Boolean(authQuery.data) &&
+    hasToli;
+  const toliChannelQuery = useMyToliChannel(showToliChannel);
+  const toliChannel = showToliChannel ? (toliChannelQuery.data ?? null) : null;
   // Global push listener for connection/notification changes.
   useNotificationsSocket(Boolean(authQuery.data));
 
@@ -116,7 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         : "";
   const hasActiveChannel =
     channels.some((channel) => channel.slug === activeSlug) ||
-    toliChannelQuery.data?.slug === activeSlug;
+    toliChannel?.slug === activeSlug;
   useEffect(() => {
     if (!collapsed || !hasActiveChannel) return;
     const current = channelSectionRef.current?.querySelector(
@@ -292,7 +297,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 channels={channels}
                 isLoading={channelsQuery.isLoading}
                 showHeader={false}
-                toliChannel={toliChannelQuery.data ?? null}
+                toliChannel={toliChannel}
                 compact
                 collapsed={collapsed}
               />

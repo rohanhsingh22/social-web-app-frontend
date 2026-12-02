@@ -12,7 +12,7 @@ describe("getHomeCharacterLayout", () => {
     expect(getHomeCharacterLayout(2).positions).toHaveLength(2);
     expect(getHomeCharacterLayout(3).positions).toHaveLength(3);
 
-    const [left, middle, right] = getHomeCharacterLayout(3).positions;
+    const [middle, left, right] = getHomeCharacterLayout(3).positions;
     expect(left?.[0]).toBeLessThan(middle?.[0] ?? 0);
     expect(right?.[0]).toBeGreaterThan(middle?.[0] ?? 0);
   });

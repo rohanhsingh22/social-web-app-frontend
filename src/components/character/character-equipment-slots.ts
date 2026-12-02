@@ -22,17 +22,18 @@ export const EXCLUSIVE_SLOTS: EquipmentSlot[][] = [
   ["fullOutfit", "outfitTop", "outfitBottom"],
 ];
 
-// Socket approximations for the launch humanoid rig (humanoid-v1).
-// Real bone/socket mounting arrives with the first equipment GLBs — these
-// positions keep slots visibly working without changing the renderer
-// contract. Units match grounded CharacterModel space (feet y=0, head top
-// ~1.8 measured from the GLB bounds, face front z~0.2).
+// Calibrated against the scalp and eye positions in the grounded launch GLBs.
+// Aria is the geometry fallback for an unknown character.
 export const SOCKET_OFFSETS = {
-  headTop: { position: [0, 1.8, 0] as [number, number, number] },
-  faceFront: { position: [0, 1.6, 0.17] as [number, number, number] },
+  headTop: { position: [0, 1.69, 0.06] as [number, number, number] },
+  faceFront: { position: [0, 1.626, 0.155] as [number, number, number] },
 } as const;
 
 export type SocketName = keyof typeof SOCKET_OFFSETS;
+const KAI_SOCKET_OFFSETS: typeof SOCKET_OFFSETS = {
+  headTop: { position: [0, 1.762, 0.038] },
+  faceFront: { position: [0, 1.725, 0.142] },
+};
 
 // Task 4 — bone fallback map. Until equipment ships with real bone-bound
 // GLBs, bone-anchored items mount at the nearest socket approximation so
@@ -57,29 +58,29 @@ export type AttachmentPlacement =
  */
 export function placementForAttachment(
   attachment: AttachmentPoint,
+  characterId?: string,
 ): AttachmentPlacement {
   if (attachment.type === "skinned") {
     return { kind: "body" };
   }
+  const sockets =
+    characterId === "character-02" ? KAI_SOCKET_OFFSETS : SOCKET_OFFSETS;
   if (attachment.type === "socket") {
     const name = (Object.keys(SOCKET_OFFSETS) as SocketName[]).includes(
       attachment.socketName as SocketName,
     )
       ? (attachment.socketName as SocketName)
       : "headTop";
-    return { kind: "socket", name, position: SOCKET_OFFSETS[name].position };
+    return { kind: "socket", name, position: sockets[name].position };
   }
   const name = BONE_TO_SOCKET[attachment.boneName] ?? "headTop";
-  return { kind: "socket", name, position: SOCKET_OFFSETS[name].position };
+  return { kind: "socket", name, position: sockets[name].position };
 }
 
 export function validateEquipmentSlots(
   equipped: Partial<Record<EquipmentSlot, string>>,
 ): string | null {
-  if (
-    equipped.fullOutfit &&
-    (equipped.outfitTop || equipped.outfitBottom)
-  ) {
+  if (equipped.fullOutfit && (equipped.outfitTop || equipped.outfitBottom)) {
     return "EXCLUSIVE_OUTFIT_SLOT";
   }
   return null;

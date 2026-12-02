@@ -12,12 +12,14 @@ export function HomeCharacter({
   position,
   scale,
   speaking = false,
+  animate = true,
   onSelect,
 }: {
   member: HomeMember;
   position: CharacterPosition;
   scale: number;
   speaking?: boolean;
+  animate?: boolean;
   onSelect?: (member: HomeMember) => void;
 }) {
   const offline = member.presence === "offline";
@@ -35,18 +37,13 @@ export function HomeCharacter({
         character={member.character ?? null}
         config={member.characterConfig ?? DEFAULT_CHARACTER_CONFIG}
         opacity={offline ? 0.45 : 1}
-        animation={speaking && !offline ? "wave" : "idle"}
+        animate={animate && !offline}
+        presentation="home"
       />
-      {speaking && !offline && (
-        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.1, 1.35, 48]} />
-          <meshBasicMaterial color="#ff2e63" transparent opacity={0.75} />
-        </mesh>
-      )}
-      <Html position={[0, 2.6, 0]} center zIndexRange={[10, 0]}>
+      <Html position={[0, 0, 0.46]} center zIndexRange={[10, 0]}>
         <HomeCharacterLabel
           member={member}
-          speaking={speaking}
+          speaking={speaking && !offline}
           onSelect={onSelect}
         />
       </Html>

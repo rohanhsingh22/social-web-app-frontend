@@ -4,6 +4,7 @@ import type { HomeWorldTheme } from "./home-world-types";
 import { HomePodium } from "./HomePodium";
 import { HomeLobbySet } from "./HomeLobbySet";
 import { HomeVillageSet } from "./HomeVillageSet";
+import { HomeRooftopSet } from "./HomeRooftopSet";
 
 // Set true when final environment GLBs land under public/hirotoli/home/.
 // Until then village geometry is fully procedural (no network fetch).
@@ -33,7 +34,7 @@ function isLoadableModel(url: string | undefined): url is string {
 }
 
 /** Rollback gate: the legacy lobby renders ONLY for the legacy theme id. */
-export function isLegacyWorld(theme: HomeWorldTheme): boolean {
+function isLegacyWorld(theme: HomeWorldTheme): boolean {
   return theme.id === "hirotoli-home-default";
 }
 
@@ -57,11 +58,16 @@ export function HomeEnvironment({
   // Light twin shares all geometry — palette flips via the theme id.
   const light = theme.id.includes("light");
   const legacy = isLegacyWorld(theme);
+  const rooftop = theme.id === "hirotoli-rooftop";
 
   return (
     <>
-      {bgColor && <color attach="background" args={[bgColor]} />}
-      {legacy ? (
+      {bgColor && theme.environment.sky?.kind !== "image" && (
+        <color attach="background" args={[bgColor]} />
+      )}
+      {rooftop ? (
+        <HomeRooftopSet />
+      ) : legacy ? (
         <>
           <HomePodium theme={theme} accentColor={accentColor} />
           <HomeLobbySet
