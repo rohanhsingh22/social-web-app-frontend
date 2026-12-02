@@ -9,59 +9,59 @@ export type HomeCharacterLayout = {
 };
 
 const FULL_LAYOUTS: Record<number, HomeCharacterLayout> = {
-  1: { positions: [[0, 0, 0]], scale: 0.85 },
+  1: { positions: [[0, 0, 0]], scale: 1 },
   2: {
     positions: [
-      [-1.9, 0, 0],
-      [1.9, 0, 0],
+      [-0.86, 0, 0],
+      [0.86, 0, 0],
     ],
-    scale: 0.8,
+    scale: 1,
   },
   3: {
     positions: [
-      [-3.4, 0, 0],
-      [0, 0, 0],
-      [3.4, 0, 0],
+      [0, 0, 0.14],
+      [-1.48, 0, -0.12],
+      [1.48, 0, -0.12],
     ],
-    scale: 0.8,
+    scale: 1,
   },
   4: {
     positions: [
-      [-1.9, 0, 0.9],
-      [1.9, 0, 0.9],
-      [-1.9, 0, -1.1],
-      [1.9, 0, -1.1],
+      [-0.76, 0, 0.22],
+      [0.76, 0, 0.22],
+      [-2.19, 0, -0.18],
+      [2.19, 0, -0.18],
     ],
-    scale: 0.75,
+    scale: 0.93,
   },
 };
 
 // Compact 2×2-friendly arrangements for narrow viewports (spec #78).
 const COMPACT_LAYOUTS: Record<number, HomeCharacterLayout> = {
-  1: { positions: [[0, 0, 0]], scale: 0.8 },
+  1: { positions: [[0, 0, 0]], scale: 0.95 },
   2: {
     positions: [
-      [-1.5, 0, 0],
-      [1.5, 0, 0],
+      [-0.65, 0, 0],
+      [0.65, 0, 0],
     ],
-    scale: 0.72,
+    scale: 0.92,
   },
   3: {
     positions: [
-      [-2.6, 0, 0],
-      [0, 0, 0],
-      [2.6, 0, 0],
+      [0, 0, 0.3],
+      [-0.96, 0, -0.24],
+      [0.96, 0, -0.24],
     ],
-    scale: 0.72,
+    scale: 0.87,
   },
   4: {
     positions: [
-      [-1.5, 0, 0.8],
-      [1.5, 0, 0.8],
-      [-1.5, 0, -0.9],
-      [1.5, 0, -0.9],
+      [-0.42, 0, 0.4],
+      [0.42, 0, 0.4],
+      [-1.17, 0, -0.45],
+      [1.17, 0, -0.45],
     ],
-    scale: 0.68,
+    scale: 0.82,
   },
 };
 

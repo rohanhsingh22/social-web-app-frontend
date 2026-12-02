@@ -1,4 +1,4 @@
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import {
   Component,
   Suspense,
@@ -10,8 +10,15 @@ import {
 import type { PerspectiveCamera } from "three";
 import type { HomeMember } from "@/types/domain";
 import { HomeCharacter } from "./home-character";
-import { getHomeCamera, type HomeCamera } from "./home-character-camera";
-import { getHomeCharacterLayout } from "./home-character-layout";
+import {
+  fitHomeCameraDistance,
+  getHomeCamera,
+  type HomeCamera,
+} from "./home-character-camera";
+import {
+  getHomeCharacterLayout,
+  type HomeCharacterLayout,
+} from "./home-character-layout";
 import { HomeCharacterLoading } from "./home-character-loading";
 import { isWebGLSupported } from "./home-webgl";
 import { HomeWorld } from "./HomeWorld";
@@ -24,48 +31,41 @@ import {
   useAccentColor,
   usePrefersReducedMotion,
   useTabVisible,
-  useUiColorMode,
 } from "./use-home-stage-prefs";
 
-// Village camera: the Canvas `camera` prop only seeds the default
-// camera on mount — it does NOT track later renders, so this rig owns the
-// framing (member-count changes re-seat it). The camera never orbits: it
-// holds a fixed cinematic frame over the village stage with an ultra-slow
-// drift so the screen feels alive while only the characters truly move.
-// Drift pauses under reduced-motion.
+// Keep a fixed frame and pull back as the group grows or the viewport narrows.
 function CameraRig({
   camera,
-  drift = true,
+  layout,
 }: {
   camera: HomeCamera;
-  drift?: boolean;
+  layout: HomeCharacterLayout;
 }) {
   const rawCamera = useThree((s) => s.camera);
+  const invalidate = useThree((s) => s.invalidate);
+  const { width, height } = useThree((s) => s.size);
 
   useEffect(() => {
     const perspective = rawCamera as PerspectiveCamera;
-    perspective.position.set(...camera.position);
+    const aspect = width > 0 && height > 0 ? width / height : 1;
+    const distance = fitHomeCameraDistance(
+      camera,
+      layout.positions,
+      layout.scale,
+      aspect,
+    );
+    perspective.position.set(camera.position[0], camera.position[1], distance);
     perspective.fov = camera.fov;
     perspective.updateProjectionMatrix();
     perspective.lookAt(...camera.target);
-  }, [rawCamera, camera]);
-
-  useFrame(({ clock }) => {
-    if (!drift) {
-      return;
-    }
-    const t = clock.elapsedTime;
-    const perspective = rawCamera as PerspectiveCamera;
-    // ±0.15 units over ~60s — perceptible life, no motion sickness.
-    perspective.position.x = camera.position[0] + Math.sin(t * 0.1) * 0.15;
-    perspective.position.y = camera.position[1] + Math.sin(t * 0.13 + 1) * 0.06;
-    perspective.lookAt(...camera.target);
-  });
+    invalidate();
+  }, [camera, rawCamera, layout, width, height, invalidate]);
 
   return null;
 }
 
-function useCompactStage(): boolean {  const query = "(max-width: 768px)";
+function useCompactStage(): boolean {
+  const query = "(max-width: 768px)";
   const [compact, setCompact] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -108,24 +108,27 @@ class HomeCharacterErrorBoundary extends Component<
 // without 3D, same member order.
 function HomeStageFallback({ members }: { members: HomeMember[] }) {
   return (
-    <div className="grid h-full min-h-[420px] place-items-center p-6">
-      <ul className="grid w-full max-w-md grid-cols-2 gap-3" aria-label="Home members">
+    <div className="grid h-full place-items-center p-6">
+      <ul
+        className="grid w-full max-w-md grid-cols-2 gap-3"
+        aria-label="Home members"
+      >
         {members.map((member) => (
           <li
             key={member.userId}
-            className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3"
+            className="flex items-center gap-3 rounded-xl border border-white/15 bg-[#171920]/90 p-3"
           >
             <span
               aria-hidden
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#3a3027] text-sm font-bold text-[#ffc37a]"
             >
               {member.displayName.trim().charAt(0).toUpperCase() || "?"}
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold text-ink">
+              <span className="block truncate text-sm font-semibold text-[#f5eee6]">
                 {member.displayName}
               </span>
-              <span className="block text-xs text-ink-subtle">
+              <span className="block text-xs text-[#d0c8c2]">
                 {member.role === "OWNER" ? "Owner" : "Member"}
                 {member.presence === "offline" ? " · Offline" : ""}
               </span>
@@ -143,13 +146,11 @@ function HomeStageFallback({ members }: { members: HomeMember[] }) {
 export function HomeCharacterScene({
   members,
   speakingIds = [],
-  interactive = true,
   worldTheme,
   accentColor,
 }: {
   members: HomeMember[];
   speakingIds?: string[];
-  interactive?: boolean;
   worldTheme?: HomeWorldTheme;
   accentColor?: string;
 }) {
@@ -172,9 +173,9 @@ export function HomeCharacterScene({
   const speaking = new Set(speakingIds);
   const reducedMotion = usePrefersReducedMotion();
   const tabVisible = useTabVisible();
+  const animate = !reducedMotion && uniqueMembers.length > 0;
   const liveAccent = useAccentColor();
   const accent = accentColor ?? liveAccent;
-  const colorMode = useUiColorMode();
   // Deterministic fallback: context-creation failures (disabled GPU,
   // sandboxed software GL) don't reliably reach the boundary below.
   const [webgl] = useState(isWebGLSupported);
@@ -187,30 +188,18 @@ export function HomeCharacterScene({
     return <HomeStageFallback members={members} />;
   }
 
-  // Explicit (server/event) themes always win; otherwise the permanent
-  // Hirotoli Village renders — UI light/dark mode never changes the 3D
-  // world (spec §19), it only styles CSS/UI chrome.
   const theme = worldTheme ?? defaultHomeWorld();
-
-  // Cinematic vignette: cheap CSS radial overlay (no postprocessing GPU
-  // cost) that frames the scene like a game lobby in both modes.
-  const vignette =
-    colorMode === "light"
-      ? "radial-gradient(ellipse at center, transparent 55%, rgba(30,41,59,0.22) 100%)"
-      : "radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.55) 100%)";
 
   return (
     <HomeCharacterErrorBoundary members={members}>
       {/* isolate: keeps 3D DOM overlays (labels, vignette) in a local
           stacking context so they can never cover page chrome. */}
-      <div
-        className={`relative isolate h-full overflow-hidden ${compact ? "min-h-[320px]" : "min-h-[480px]"}`}
-      >
+      <div className="relative isolate h-full overflow-hidden">
         <Canvas
           shadows
           camera={{ position: camera.position, fov: camera.fov }}
-          dpr={compact ? [1, 1.5] : [1, 2]}
-          frameloop={tabVisible ? "always" : "never"}
+          dpr={compact ? [1, 1.35] : [1, 1.75]}
+          frameloop={tabVisible ? (animate ? "always" : "demand") : "never"}
         >
           <HomeWorld
             theme={theme}
@@ -224,24 +213,27 @@ export function HomeCharacterScene({
                   key={member.userId}
                   member={member}
                   position={
-                    layout.positions[index] ?? ([0, 0, 0] as [number, number, number])
+                    layout.positions[index] ??
+                    ([0, 0, 0] as [number, number, number])
                   }
                   scale={layout.scale}
                   speaking={speaking.has(member.userId)}
+                  animate={!reducedMotion}
                   onSelect={(selected) => setSelectedUserId(selected.userId)}
                 />
               ))}
             </Suspense>
           </HomeWorld>
-          {/* Fixed village camera: drift only (no orbiting) when interactive,
-              fully static under reduced-motion. */}
-          <CameraRig camera={camera} drift={interactive && !reducedMotion} />
-          {import.meta.env.DEV && <HomePerfProbe />}
+          <CameraRig camera={camera} layout={layout} />
+          {import.meta.env.DEV && animate && tabVisible && <HomePerfProbe />}
         </Canvas>
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
-          style={{ background: vignette }}
+          style={{
+            background:
+              "radial-gradient(ellipse at center, transparent 47%, #100d1266 100%)",
+          }}
         />
         <HomeCharacterLoading />
         <HomeAmbientAudio theme={theme} />

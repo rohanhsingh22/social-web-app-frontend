@@ -15,6 +15,15 @@ export const dmApi = baseApi.injectEndpoints({
         normalizeDmConversations(response, userId),
       providesTags: ["DmConversations"],
     }),
+    dmRecipientPresence: builder.query<
+      boolean | null,
+      { conversationId: string; userId: string }
+    >({
+      query: ({ conversationId }) =>
+        `/dm/conversations/${conversationId}/presence`,
+      transformResponse: (response: { data?: { online?: unknown } }) =>
+        typeof response?.data?.online === "boolean" ? response.data.online : null,
+    }),
     dmMessages: builder.query<
       DmMessagePage,
       { conversationId: string; userId: string; cursor?: string | null }
@@ -38,12 +47,23 @@ export const dmApi = baseApi.injectEndpoints({
 
 export const {
   useDmConversationsQuery,
+  useDmRecipientPresenceQuery,
   useDmMessagesQuery,
   useLazyDmMessagesQuery,
 } = dmApi;
 
 export function useDmConversations(userId: string | null) {
   return useDmConversationsQuery(userId ? userId : skipToken);
+}
+
+export function useDmRecipientPresence(
+  conversationId: string,
+  userId: string | null,
+) {
+  return useDmRecipientPresenceQuery(
+    conversationId && userId ? { conversationId, userId } : skipToken,
+    { pollingInterval: 10_000, refetchOnMountOrArgChange: true },
+  );
 }
 
 export function useDmMessages(

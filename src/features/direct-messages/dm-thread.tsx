@@ -8,7 +8,11 @@ import {
   type ReportTarget,
 } from "@/components/safety/report-dialog";
 import { useAuthSession } from "@/features/auth/api";
-import { useDmMessages, useLazyDmMessagesQuery } from "@/features/direct-messages/api";
+import {
+  useDmMessages,
+  useDmRecipientPresence,
+  useLazyDmMessagesQuery,
+} from "@/features/direct-messages/api";
 import { useMarkNotificationsReadMutation } from "@/features/notifications/api";
 import { useDmSocket } from "@/features/direct-messages/use-dm-socket";
 import { type DmErrorPayload } from "@/lib/realtime";
@@ -31,6 +35,10 @@ export function DmThread({
   const isLoggedIn = Boolean(authQuery.data);
 
   const messagesQuery = useDmMessages(conversationId, userId);
+  const presenceQuery = useDmRecipientPresence(conversationId, userId);
+  const recipientOnline = presenceQuery.isError
+    ? null
+    : presenceQuery.currentData;
   const [loadOlder, loadOlderResult] = useLazyDmMessagesQuery();
   const [markConversationRead] = useMarkNotificationsReadMutation();
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
@@ -341,9 +349,11 @@ export function DmThread({
               <ToliBadge name={otherProfile.toli.name} />
             ) : null}
           </h2>
-          <p className="text-xs text-ink-subtle">
-            {status === "connected" ? "Online" : status}
-          </p>
+          {typeof recipientOnline === "boolean" && (
+            <p className="text-xs text-ink-subtle">
+              {recipientOnline ? "Online" : "Offline"}
+            </p>
+          )}
         </div>
       </header>
 

@@ -10,20 +10,19 @@ import {
 import { DEFAULT_HIROTOLI_WORLD } from "./home-default-theme";
 
 describe("HomeThemeResolver event-readiness", () => {
-  it("returns the permanent Hirotoli Village default with no layers", () => {
+  it("returns the permanent HiRotoli Rooftop default with no layers", () => {
     expect(resolveHomeTheme([])).toEqual(DEFAULT_HIROTOLI_WORLD);
-    expect(resolveHomeTheme([]).id).toBe("hirotoli-village");
+    expect(resolveHomeTheme([]).id).toBe("hirotoli-rooftop");
   });
 
   it("never lets UI color mode change the 3D world (spec §19)", () => {
-    expect(defaultHomeWorld().id).toBe("hirotoli-village");
-    expect(defaultWorldForColorMode("dark").id).toBe("hirotoli-village");
-    expect(defaultWorldForColorMode("light").id).toBe("hirotoli-village");
+    expect(defaultHomeWorld().id).toBe("hirotoli-rooftop");
+    expect(defaultWorldForColorMode("dark").id).toBe("hirotoli-rooftop");
+    expect(defaultWorldForColorMode("light").id).toBe("hirotoli-rooftop");
   });
 
   it("adds an event layer without rewriting HomeWorld", () => {
     const baseCount = DEFAULT_HIROTOLI_WORLD.decorations.length;
-    expect(baseCount).toBeGreaterThan(0);
     const theme = resolveHomeTheme([
       {
         id: "event-01",
@@ -88,17 +87,18 @@ describe("HomeThemeResolver event-readiness", () => {
   it("prefers the valid server theme, falls back on corrupt payloads", () => {
     const serverTheme = {
       ...JSON.parse(JSON.stringify(DEFAULT_HIROTOLI_WORLD)),
-      id: "hirotoli-village",
+      id: "hirotoli-rooftop",
     };
     expect(
       resolveServerTheme({ theme: serverTheme, activeLayers: [] }).id,
-    ).toBe("hirotoli-village");
+    ).toBe("hirotoli-rooftop");
     // Corrupt server theme -> local resolution -> permanent default.
     expect(resolveServerTheme({ theme: { id: 42 }, activeLayers: [] })).toEqual(
       DEFAULT_HIROTOLI_WORLD,
     );
     expect(resolveServerTheme(null)).toEqual(DEFAULT_HIROTOLI_WORLD);
     expect(isHomeWorldTheme(serverTheme)).toBe(true);
+    expect(isHomeWorldTheme({ ...serverTheme, environment: null })).toBe(false);
     expect(isHomeWorldTheme({ id: 42 })).toBe(false);
   });
 });

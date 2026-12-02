@@ -30,8 +30,12 @@ describe("item manifest (Phase 3 tasks 1-2,5)", () => {
   });
 
   it("keeps the compatibility matrix on launch characters", () => {
-    expect(isItemCompatibleWith("headwear-base-cap-01", "character-01")).toBe(true);
-    expect(isItemCompatibleWith("headwear-base-cap-01", "character-99")).toBe(false);
+    expect(isItemCompatibleWith("headwear-base-cap-01", "character-01")).toBe(
+      true,
+    );
+    expect(isItemCompatibleWith("headwear-base-cap-01", "character-99")).toBe(
+      false,
+    );
     expect(isItemCompatibleWith("nope", "character-01")).toBe(false);
   });
 });
@@ -78,7 +82,9 @@ describe("loadout validation (Phase 3 tasks 7,10,11)", () => {
 
 describe("attachment strategy (Phase 3 tasks 3-4)", () => {
   it("mounts sockets at offsets, bones at approximations, skinned on body", () => {
-    expect(placementForAttachment({ type: "skinned" })).toEqual({ kind: "body" });
+    expect(placementForAttachment({ type: "skinned" })).toEqual({
+      kind: "body",
+    });
     const socket = placementForAttachment({
       type: "socket",
       socketName: "headTop",
@@ -89,9 +95,23 @@ describe("attachment strategy (Phase 3 tasks 3-4)", () => {
   });
 
   it("keeps the legacy exclusivity helper", () => {
-    expect(
-      validateEquipmentSlots({ fullOutfit: "a", outfitTop: "b" }),
-    ).toBe("EXCLUSIVE_OUTFIT_SLOT");
+    expect(validateEquipmentSlots({ fullOutfit: "a", outfitTop: "b" })).toBe(
+      "EXCLUSIVE_OUTFIT_SLOT",
+    );
     expect(validateEquipmentSlots({ outfitTop: "b" })).toBeNull();
+  });
+
+  it("fits headwear and eyewear to each launch character's head height", () => {
+    for (const socketName of ["headTop", "faceFront"]) {
+      const socket = { type: "socket" as const, socketName };
+      const aria = placementForAttachment(socket, "character-01");
+      const kai = placementForAttachment(socket, "character-02");
+      expect(aria.kind).toBe("socket");
+      expect(kai.kind).toBe("socket");
+      if (aria.kind === "socket" && kai.kind === "socket") {
+        expect(kai.position[1]).toBeGreaterThan(aria.position[1]);
+        expect(kai.position[2]).toBeLessThan(aria.position[2]);
+      }
+    }
   });
 });

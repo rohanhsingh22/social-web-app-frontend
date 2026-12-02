@@ -25,6 +25,7 @@ export class CharacterModelBoundary extends Component<
     position?: [number, number, number];
     scale?: number;
     opacity?: number;
+    presentation?: "home";
     children?: ReactNode;
   },
   BoundaryState
@@ -45,7 +46,10 @@ export class CharacterModelBoundary extends Component<
   }
 
   componentDidUpdate(prevProps: { characterId?: string }): void {
-    if (prevProps.characterId !== this.props.characterId && this.state.attempt !== 0) {
+    if (
+      prevProps.characterId !== this.props.characterId &&
+      this.state.attempt !== 0
+    ) {
       this.setState({ attempt: 0 });
     }
   }
@@ -54,7 +58,8 @@ export class CharacterModelBoundary extends Component<
     if (this.state.attempt === 2) {
       return null;
     }
-    const { characterId, config, position, scale, opacity } = this.props;
+    const { characterId, config, position, scale, opacity, presentation } =
+      this.props;
     return (
       <CharacterModel
         key={`${characterId ?? "legacy"}-${this.state.attempt}`}
@@ -63,6 +68,7 @@ export class CharacterModelBoundary extends Component<
         position={position}
         scale={scale}
         opacity={opacity}
+        presentation={presentation}
         modelUrlOverride={
           this.state.attempt === 1 && characterId
             ? (fallbackModelUrl(characterId) ?? undefined)

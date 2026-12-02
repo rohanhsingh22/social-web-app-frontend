@@ -7,6 +7,8 @@ import type {
   ResolvedCharacter,
 } from "./character-types";
 import { useCharacterAnimation } from "./CharacterAnimationController";
+import { AVATAR_SRC, resolveModelUrl } from "./character-assets";
+import { KaiDefaultHair } from "./kai-default-hair";
 
 // CharacterRenderer (spec §11): load definition + loadout -> base model +
 // equipment + materials + animation -> render. Works on Home, previews, and
@@ -19,14 +21,19 @@ export function CharacterRenderer({
   opacity = 1,
   animation = "idle",
   animate = true,
+  presentation,
 }: {
-  character?: { definitionId: string; loadout?: Record<string, unknown> } | null;
+  character?: {
+    definitionId: string;
+    loadout?: Record<string, unknown>;
+  } | null;
   config?: CharacterConfig | null;
   position?: [number, number, number];
   scale?: number;
   opacity?: number;
   animation?: CharacterAnimationKind;
   animate?: boolean;
+  presentation?: "home";
 }) {
   const resolved: ResolvedCharacter = resolveCharacter(
     character ?? config ?? DEFAULT_CHARACTER_CONFIG,
@@ -40,6 +47,10 @@ export function CharacterRenderer({
   const animRef = useCharacterAnimation(animate ? animation : "idle", {
     disabled: !animate,
   });
+  const showKaiHair =
+    presentation === "home" &&
+    !resolved.loadout.headwearId &&
+    resolveModelUrl(resolved.definition.id) === AVATAR_SRC.male;
 
   return (
     <group ref={animRef} position={[0, 0, 0]}>
@@ -50,8 +61,17 @@ export function CharacterRenderer({
         position={position}
         scale={scale}
         opacity={opacity}
+        presentation={presentation}
       />
       <group position={position} scale={[scale, scale, scale]}>
+        {showKaiHair && (
+          <KaiDefaultHair
+            color={
+              tint.hairColor ?? DEFAULT_CHARACTER_CONFIG.hairColor ?? "#2c1a0e"
+            }
+            opacity={opacity}
+          />
+        )}
         <CharacterEquipment loadout={resolved.loadout} />
       </group>
     </group>

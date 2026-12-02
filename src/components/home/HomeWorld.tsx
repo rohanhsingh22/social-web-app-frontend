@@ -28,7 +28,10 @@ export function HomeWorld({
   const village = theme.id === "hirotoli-village";
   return (
     <>
-      <HomeSky light={light} village={village} />
+      {theme.id !== "hirotoli-rooftop" &&
+        theme.environment.sky?.kind !== "image" && (
+          <HomeSky light={light} village={village} />
+        )}
       <HomeEnvironment
         theme={theme}
         accentColor={accentColor}
@@ -45,7 +48,11 @@ export function HomeWorld({
       <group
         position={theme.characterStage.position}
         rotation={theme.characterStage.rotation}
-        scale={[theme.characterStage.scale, theme.characterStage.scale, theme.characterStage.scale]}
+        scale={[
+          theme.characterStage.scale,
+          theme.characterStage.scale,
+          theme.characterStage.scale,
+        ]}
       >
         {children}
       </group>

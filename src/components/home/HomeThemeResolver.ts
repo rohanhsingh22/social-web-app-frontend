@@ -9,7 +9,7 @@ export const MAX_DECORATIONS = 48;
 export const MAX_POINT_LIGHTS = 4;
 export const MAX_PARTICLES_PER_EMITTER = 220;
 
-// The default Home world is ALWAYS Hirotoli Village (spec §19).
+// The default Home world is independent of UI color mode (spec §19).
 // UI light/dark mode styles CSS/UI chrome only — it never selects, tints,
 // or otherwise changes the 3D world. defaultWorldForColorMode survives as a
 // deprecated shim so old call sites keep compiling; it ignores its argument.
@@ -118,6 +118,8 @@ export function isHomeWorldTheme(value: unknown): value is HomeWorldTheme {
   return (
     typeof v.id === "string" &&
     typeof v.version === "number" &&
+    typeof v.environment === "object" &&
+    v.environment !== null &&
     typeof v.lighting === "object" &&
     v.lighting !== null &&
     typeof v.atmosphere === "object" &&

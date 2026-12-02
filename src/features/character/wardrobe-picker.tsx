@@ -10,12 +10,12 @@ import {
 // exclusive with top/bottom (server-enforced).
 const HEADWEAR_OPTIONS = [
   { id: "", label: "None" },
-  { id: "headwear-base-cap-01", label: "Cap" },
+  { id: "headwear-base-cap-01", label: "Baseball cap" },
 ];
 
 const EYEWEAR_OPTIONS = [
   { id: "", label: "None" },
-  { id: "eyewear-base-glasses-01", label: "Glasses" },
+  { id: "eyewear-base-glasses-01", label: "Slim-frame glasses" },
 ];
 
 export function WardrobePicker() {

@@ -47,17 +47,17 @@ export function CharacterPicker({
             }`}
           >
             <div className="h-44 bg-surface-muted">
-              <Canvas
-                camera={previewCamera}
-                dpr={[1, 1.5]}
-                frameloop="demand"
-              >
+              <Canvas camera={previewCamera} dpr={[1, 1.5]} frameloop="demand">
                 <ambientLight intensity={0.7} />
                 <directionalLight position={[3, 5, 4]} intensity={1.4} />
                 <Suspense fallback={null}>
                   <CharacterRenderer
-                    character={{ definitionId: c.id, loadout }}
+                    character={{
+                      definitionId: c.id,
+                      loadout: active ? loadout : undefined,
+                    }}
                     animate={false}
+                    presentation="home"
                   />
                 </Suspense>
               </Canvas>

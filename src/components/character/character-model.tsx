@@ -2,15 +2,8 @@ import { useGLTF } from "@react-three/drei";
 import { useEffect, useMemo } from "react";
 import { Box3, Vector3 } from "three";
 import { clone as cloneSkinnedScene } from "three/examples/jsm/utils/SkeletonUtils.js";
-import {
-  DEFAULT_CHARACTER_CONFIG,
-  type CharacterConfig,
-} from "@/types/domain";
-import {
-  AVATAR_SRC,
-  expectedRigId,
-  resolveModelUrl,
-} from "./character-assets";
+import { DEFAULT_CHARACTER_CONFIG, type CharacterConfig } from "@/types/domain";
+import { AVATAR_SRC, expectedRigId, resolveModelUrl } from "./character-assets";
 import {
   summarizeModelScene,
   validateModelScene,
@@ -20,6 +13,7 @@ import {
   applyInstanceOpacity,
 } from "./character-materials";
 import { disposeOwnedMaterials } from "./dispose-character";
+import { styleHomeFallback } from "./home-fallback-presentation";
 
 // Generic character model (spec #113). Knows the stable character ID and a
 // tint config — nothing else: no HomeMember, Home, voice, owner, presence.
@@ -33,6 +27,7 @@ export function CharacterModel({
   scale = 1,
   opacity = 1,
   modelUrlOverride,
+  presentation,
 }: {
   characterId?: string;
   config: CharacterConfig;
@@ -41,6 +36,7 @@ export function CharacterModel({
   opacity?: number;
   /** Phase 8 fallback retry: forces a specific GLB URL (boundary only). */
   modelUrlOverride?: string;
+  presentation?: "home";
 }) {
   // Stable-ID resolution first; legacy gender mapping only when no ID was
   // resolved upstream (migration fallback, Phase 2 step 12).
@@ -66,13 +62,16 @@ export function CharacterModel({
       ...DEFAULT_CHARACTER_CONFIG,
       ...config,
     });
+    if (
+      presentation === "home" &&
+      (url === AVATAR_SRC.male || url === AVATAR_SRC.female)
+    ) {
+      styleHomeFallback(root);
+    }
     applyInstanceOpacity(root, opacity);
     if (import.meta.env.DEV) {
       const issues = validateModelScene(
-        summarizeModelScene(
-          root,
-          expectedRigId(characterId ?? "character-01"),
-        ),
+        summarizeModelScene(root, expectedRigId(characterId ?? "character-01")),
         expectedRigId(characterId ?? "character-01"),
       );
       if (issues.length > 0) {
@@ -83,8 +82,7 @@ export function CharacterModel({
       }
     }
     return root;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gltf, config, opacity, characterId, url]);
+  }, [gltf, config, opacity, characterId, url, presentation]);
 
   // Phase 8: release instance-owned (tinted) materials on unmount so
   // repeated Home enter/leave cycles don't leak GPU programs. Shared
