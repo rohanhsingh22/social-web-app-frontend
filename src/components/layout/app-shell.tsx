@@ -82,7 +82,13 @@ function isCurrentDestination(pathname: string, href: string) {
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  fixedViewport = false,
+}: {
+  children: React.ReactNode;
+  fixedViewport?: boolean;
+}) {
   const [collapsed, setCollapsed] = useState(readSidebarPreference);
   const channelSectionRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
@@ -94,10 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // fetch and pass it explicitly — otherwise desktop never shows "My Toli".
   // Gate on the nested ref or the scalar id (session shapes vary).
   const hasToli = Boolean(profile?.toli ?? profile?.toliId);
-  const showToliChannel =
-    pathname.replace(/\/$/, "") !== "/home" &&
-    Boolean(authQuery.data) &&
-    hasToli;
+  const showToliChannel = Boolean(authQuery.data) && hasToli;
   const toliChannelQuery = useMyToliChannel(showToliChannel);
   const toliChannel = showToliChannel ? (toliChannelQuery.data ?? null) : null;
   // Global push listener for connection/notification changes.
@@ -134,7 +137,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sidebarAction = collapsed ? "Expand sidebar" : "Collapse sidebar";
 
   return (
-    <div className="min-h-dvh bg-background text-ink lg:flex lg:h-dvh lg:overflow-hidden">
+    <div
+      className={clsx(
+        "bg-background text-ink lg:flex",
+        fixedViewport
+          ? "fixed inset-x-0 top-0 h-dvh overflow-hidden"
+          : "min-h-dvh lg:h-dvh lg:overflow-hidden",
+      )}
+    >
       {/* z-30: app chrome always sits above 3D DOM overlays (drei <Html>
           labels render up to z-10 with no local stacking context). */}
       <TooltipProvider delayDuration={350}>
@@ -147,80 +157,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <div
             className={clsx(
-              "flex h-14 shrink-0 items-center px-2",
-              collapsed ? "justify-center" : "justify-between gap-2",
+              "flex h-14 shrink-0 items-center gap-1 px-2",
+              collapsed && "justify-center",
             )}
           >
-            {!collapsed && (
-              <Link
-                to="/"
-                className="flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-1.5 focus-visible:outline-2 focus-visible:outline-brand-ink pointer-coarse:min-h-11"
+            <div className="relative shrink-0">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={sidebarAction}
+                    aria-expanded={!collapsed}
+                    aria-controls="desktop-sidebar-navigation"
+                    onClick={toggleSidebar}
+                    className={clsx(
+                      SIDEBAR_CONTROL,
+                      "peer pointer-events-none cursor-pointer bg-surface-muted opacity-0 group-hover/sidebar:pointer-events-auto group-hover/sidebar:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
+                    )}
+                  >
+                    {collapsed ? (
+                      <PanelLeftOpen size={17} aria-hidden />
+                    ) : (
+                      <PanelLeftClose size={17} aria-hidden />
+                    )}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  side={collapsed ? "right" : "bottom"}
+                  sideOffset={8}
+                >
+                  {sidebarAction}
+                </TooltipContent>
+              </Tooltip>
+              <div
+                className="pointer-events-none absolute inset-0 grid place-items-center group-hover/sidebar:invisible peer-focus-visible:invisible pointer-coarse:invisible"
+                aria-hidden
               >
                 <img
                   src={logoLight}
                   alt=""
-                  className="size-7 shrink-0 rounded-md object-cover dark:hidden"
+                  className="size-7 rounded-md object-cover dark:hidden"
                 />
                 <img
                   src={logoDark}
                   alt=""
-                  className="hidden size-7 shrink-0 rounded-md object-cover dark:block"
+                  className="hidden size-7 rounded-md object-cover dark:block"
                 />
-                <span className="truncate text-[15px] font-bold tracking-tight">
-                  HiRotoli
-                </span>
-              </Link>
+              </div>
+            </div>
+            {!collapsed && (
+              <span className="truncate text-[15px] font-bold tracking-tight">
+                HiRotoli
+              </span>
             )}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={sidebarAction}
-                  aria-expanded={!collapsed}
-                  aria-controls="desktop-sidebar-navigation"
-                  onClick={toggleSidebar}
-                  className={clsx(
-                    SIDEBAR_CONTROL,
-                    collapsed
-                      ? "group/expand group-hover/sidebar:bg-surface-muted focus-visible:bg-surface-muted"
-                      : "bg-surface-muted",
-                  )}
-                >
-                  {collapsed ? (
-                    <>
-                      <span
-                        className="group-hover/sidebar:hidden group-focus-visible/expand:hidden"
-                        aria-hidden
-                      >
-                        <img
-                          src={logoLight}
-                          alt=""
-                          className="size-7 rounded-md object-cover dark:hidden"
-                        />
-                        <img
-                          src={logoDark}
-                          alt=""
-                          className="hidden size-7 rounded-md object-cover dark:block"
-                        />
-                      </span>
-                      <PanelLeftOpen
-                        size={17}
-                        className="hidden group-hover/sidebar:block group-focus-visible/expand:block"
-                        aria-hidden
-                      />
-                    </>
-                  ) : (
-                    <PanelLeftClose size={17} aria-hidden />
-                  )}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent
-                side={collapsed ? "right" : "bottom"}
-                sideOffset={8}
-              >
-                {sidebarAction}
-              </TooltipContent>
-            </Tooltip>
           </div>
 
           <div
@@ -317,7 +306,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
       </TooltipProvider>
 
-      <main className="min-h-dvh min-w-0 pb-16 lg:h-full lg:flex-1 lg:overflow-hidden lg:pb-0">
+      <main
+        className={clsx(
+          "min-w-0 pb-16 lg:h-full lg:flex-1 lg:overflow-hidden lg:pb-0",
+          fixedViewport ? "h-full min-h-0 overflow-hidden" : "min-h-dvh",
+        )}
+      >
         {children}
       </main>
 

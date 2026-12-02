@@ -31,6 +31,8 @@ export function useChannelSocket(
     onMessage?: (message: ChannelMessage) => void;
     onPresence?: (payload: ChannelPresencePayload) => void;
     onError?: (error: ChannelErrorPayload) => void;
+    onReconnect?: () => void;
+    onToliMembership?: (payload: { channelId: string; userId: string; member: boolean }) => void;
   },
 ): ChannelSocketApi {
   const socketRef = useRef<Socket | null>(null);
@@ -105,6 +107,7 @@ export function useChannelSocket(
           socket!.emit("channel:join", { channelId: current });
           joinedChannelRef.current = current;
         }
+        handlersRef.current.onReconnect?.();
       });
 
       socket.on("connect_error", () => {
@@ -117,6 +120,12 @@ export function useChannelSocket(
           handlersRef.current.onMessage?.(normalizeChannelMessage(payload));
         },
       );
+      socket.on("channel:toli-membership", (payload) => {
+        if (payload?.channelId === channelIdRef.current &&
+            typeof payload?.userId === "string" && typeof payload.member === "boolean") {
+          handlersRef.current.onToliMembership?.(payload);
+        }
+      });
 
       socket.on(
         "channel:presence:update",
@@ -195,17 +204,17 @@ export function useChannelSocket(
 
   useEffect(() => {
     const socket = socketRef.current;
-    if (!socket || !channelId) {
-      return;
-    }
-
-    if (status !== "connected") {
+    if (!socket || status !== "connected") {
       return;
     }
 
     const previous = joinedChannelRef.current;
     if (previous && previous !== channelId) {
       socket.emit("channel:leave", { channelId: previous });
+      joinedChannelRef.current = undefined;
+    }
+    if (!channelId) {
+      return;
     }
 
     socket.emit("channel:join", { channelId });
