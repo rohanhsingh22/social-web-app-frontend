@@ -23,6 +23,7 @@ export const dmApi = baseApi.injectEndpoints({
         `/dm/conversations/${conversationId}/presence`,
       transformResponse: (response: { data?: { online?: unknown } }) =>
         typeof response?.data?.online === "boolean" ? response.data.online : null,
+      providesTags: ["DmPresence"],
     }),
     dmMessages: builder.query<
       DmMessagePage,

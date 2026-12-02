@@ -9,6 +9,7 @@ import { useHomeVoiceContext } from "@/features/home/voice/use-home-voice-contex
 import { Button } from "@/components/ui/button";
 import { useAuthSession } from "@/features/auth/api";
 import { useHome } from "@/features/home/use-home";
+import { getHomeErrorCode } from "@/features/home/use-home-actions";
 import {
   useHomeWorldQuery,
   useMyCharacterQuery,
@@ -30,10 +31,12 @@ function Stage({
   members,
   worldTheme,
   speakingIds,
+  microphones,
 }: {
   members: HomeMember[];
   worldTheme: HomeWorldTheme;
   speakingIds?: string[];
+  microphones?: ReadonlyMap<string, boolean>;
 }) {
   return (
     <Suspense
@@ -47,6 +50,7 @@ function Stage({
         members={members}
         worldTheme={worldTheme}
         speakingIds={speakingIds}
+        microphones={microphones}
       />
     </Suspense>
   );
@@ -59,13 +63,14 @@ function SharedHome({
   members: HomeMember[];
   worldTheme: HomeWorldTheme;
 }) {
-  const { speakingIds } = useHomeVoiceContext();
+  const { speakingIds, microphones } = useHomeVoiceContext();
 
   return (
     <>
       <Stage
         members={members}
         speakingIds={speakingIds}
+        microphones={microphones}
         worldTheme={worldTheme}
       />
       <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-3 sm:bottom-6">
@@ -95,6 +100,7 @@ export default function HomePage() {
   const worldQuery = useHomeWorldQuery(undefined, { skip: !isLoggedIn });
   const worldTheme = resolveServerTheme(worldQuery.data ?? null);
   const sky = worldTheme.environment.sky;
+  const homeDisabled = getHomeErrorCode(homeQuery.error) === "HOME_DISABLED";
 
   const members =
     homeQuery.home?.members ??
@@ -140,7 +146,10 @@ export default function HomePage() {
         )}
         <div className="absolute inset-0">
           {isLoggedIn && homeQuery.home && !homeQuery.isError ? (
-            <HomeVoiceProvider homeId={homeQuery.home.id}>
+            <HomeVoiceProvider
+              key={homeQuery.home.id}
+              homeId={homeQuery.home.id}
+            >
               <SharedHome members={members} worldTheme={worldTheme} />
             </HomeVoiceProvider>
           ) : (
@@ -154,7 +163,12 @@ export default function HomePage() {
             />
           )}
         </div>
-        {isLoggedIn && <HomeConnectionsPanel key={userId} />}
+        {isLoggedIn && !isHomeLoading && !homeQuery.isError && (
+          <HomeConnectionsPanel
+            key={userId}
+            hasHome={Boolean(homeQuery.home)}
+          />
+        )}
 
         {authQuery.isLoading || (isLoggedIn && isHomeLoading) ? (
           <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
@@ -170,9 +184,11 @@ export default function HomePage() {
             <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center p-4">
               <div className="pointer-events-auto w-full max-w-xs rounded-xl border border-white/15 bg-[#171920]/90 p-5 shadow-2xl backdrop-blur-md">
                 <h2 className="text-base font-semibold">
-                  {isLoggedIn
-                    ? "Couldn't load your Home"
-                    : "Sign in to enter Home"}
+                  {homeDisabled
+                    ? "Home is temporarily unavailable"
+                    : isLoggedIn
+                      ? "Couldn't load your Home"
+                      : "Sign in to enter Home"}
                 </h2>
                 {!isLoggedIn && (
                   <p className="mt-1 text-sm text-[#d0c8c2]">

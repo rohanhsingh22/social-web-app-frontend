@@ -381,8 +381,14 @@ export type HomeConnection = {
   presence: HomePresence;
   homeState: HomeConnectionState;
   homeMemberCount: number | null;
+  canReceiveHomeInvites?: boolean;
   // Authoritative relationship state for the identity card (spec §22).
   connectionStatus?: string;
+};
+
+export type HomePrivacy = {
+  hideHomeOnline: boolean;
+  allowHomeInvites: boolean;
 };
 
 export type HomeInvitationStatus =
@@ -423,6 +429,18 @@ export type HomeVoiceToken = {
   serverUrl: string;
   expiresAt: string;
 };
+
+export type HomeRenderEvent =
+  | "render.webgl_unavailable"
+  | "render.scene_failed"
+  | "render.model_failed";
+
+export type HomeClientEvent =
+  | HomeRenderEvent
+  | "voice.connected"
+  | "voice.disconnected"
+  | "voice.reconnected"
+  | "voice.connect_failed";
 
 export type LeaveHomeResult = {
   homeId: string;

@@ -1,7 +1,7 @@
 import { Html } from "@react-three/drei";
+import { useCallback } from "react";
 import { DEFAULT_CHARACTER_CONFIG, type HomeMember } from "@/types/domain";
 import { CharacterRenderer } from "@/components/character/CharacterRenderer";
-import { HomeCharacterLabel } from "./home-character-label";
 import type { CharacterPosition } from "./home-character-layout";
 
 // One Home occupant (spec #114): HomeMember + CharacterRenderer + identity
@@ -11,18 +11,26 @@ export function HomeCharacter({
   member,
   position,
   scale,
-  speaking = false,
+  expanded,
   animate = true,
-  onSelect,
+  onToggle,
+  onLabelTarget,
+  onLoadFailure,
 }: {
   member: HomeMember;
   position: CharacterPosition;
   scale: number;
-  speaking?: boolean;
+  expanded: boolean;
   animate?: boolean;
-  onSelect?: (member: HomeMember) => void;
+  onToggle: (userId: string) => void;
+  onLabelTarget: (userId: string, target: HTMLDivElement | null) => void;
+  onLoadFailure?: () => void;
 }) {
   const offline = member.presence === "offline";
+  const labelRef = useCallback(
+    (target: HTMLDivElement | null) => onLabelTarget(member.userId, target),
+    [member.userId, onLabelTarget],
+  );
 
   return (
     <group
@@ -30,7 +38,7 @@ export function HomeCharacter({
       scale={[scale, scale, scale]}
       onClick={(event) => {
         event.stopPropagation();
-        onSelect?.(member);
+        onToggle(member.userId);
       }}
     >
       <CharacterRenderer
@@ -39,14 +47,15 @@ export function HomeCharacter({
         opacity={offline ? 0.45 : 1}
         animate={animate && !offline}
         presentation="home"
+        onLoadFailure={onLoadFailure}
       />
-      <Html position={[0, 0, 0.46]} center zIndexRange={[10, 0]}>
-        <HomeCharacterLabel
-          member={member}
-          speaking={speaking && !offline}
-          onSelect={onSelect}
-        />
-      </Html>
+      <Html
+        ref={labelRef}
+        position={[0, 0, 0.46]}
+        center
+        zIndexRange={[10, 0]}
+        wrapperClass={expanded ? "z-20!" : "z-auto"}
+      />
     </group>
   );
 }

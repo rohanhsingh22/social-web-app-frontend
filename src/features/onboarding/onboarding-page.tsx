@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LockedPanel } from "@/components/common/locked-panel";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuthSession } from "@/features/auth/api";
@@ -17,9 +17,21 @@ import {
 } from "@/features/toli/toli-avatar-picker";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { PROFILE_ACTION } from "@/features/profile/profile-presentation";
+import { profileErrorMessage } from "@/lib/profile-errors";
+
+const LANGUAGES = ["English", "Hindi", "Tamil", "Telugu", "Bengali", "Marathi"];
+const fieldClass = "grid min-w-0 content-start gap-1.5 text-sm font-medium";
 
 export function OnboardingPage() {
   const navigate = useNavigate();
@@ -28,13 +40,17 @@ export function OnboardingPage() {
   const updateProfile = useUpdateMyProfile();
   const profile = profileQuery.data;
   const initializedRef = useRef(false);
+  const submittedRef = useRef(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     username: profile?.username ?? "",
     displayName: profile?.displayName ?? "",
-    dob: profile?.dob ?? "",
+    dob: profile?.dob?.slice(0, 10) ?? "",
     region: profile?.region ?? "",
-    primaryLanguage: profile?.primaryLanguage ?? "English",
+    primaryLanguage: profile?.primaryLanguage || "English",
   });
   const [toliId, setToliId] = useState<string | null>(
     profile?.toli?.id ?? null,
@@ -47,23 +63,27 @@ export function OnboardingPage() {
   const tolisQuery = useTolisQuery(
     authQuery.data ? undefined : skipToken,
   );
-  const [selectToli, selectToliState] = useSelectToliMutation();
-  const [updatePicture, updatePictureState] =
-    useUpdateProfilePictureMutation();
+  const [selectToli] = useSelectToliMutation();
+  const [updatePicture] = useUpdateProfilePictureMutation();
 
   const displayNameTrimmed = form.displayName.trim();
   const displayNameUnchanged =
     displayNameTrimmed === (profile?.displayName ?? "");
-  const availabilityForCurrentInput =
-    availabilityQuery.originalArgs === displayNameTrimmed
-      ? availabilityQuery.data
-      : undefined;
+  const isCurrentAvailability =
+    availabilityQuery.originalArgs === displayNameTrimmed;
+  const availabilityForCurrentInput = isCurrentAvailability
+    ? availabilityQuery.currentData
+    : undefined;
+  const displayNameCheckFailed =
+    !displayNameUnchanged && isCurrentAvailability && availabilityQuery.isError;
   const displayNameChecking =
     !displayNameUnchanged &&
     displayNameTrimmed.length > 0 &&
+    !displayNameCheckFailed &&
     (!availabilityForCurrentInput || availabilityQuery.isFetching);
   const displayNameTaken =
     !displayNameUnchanged &&
+    !displayNameCheckFailed &&
     availabilityForCurrentInput !== undefined &&
     !availabilityForCurrentInput.available;
 
@@ -82,9 +102,9 @@ export function OnboardingPage() {
       setForm({
         username: profile.username ?? "",
         displayName: profile.displayName ?? "",
-        dob: profile.dob ?? "",
+        dob: profile.dob?.slice(0, 10) ?? "",
         region: profile.region ?? "",
-        primaryLanguage: profile.primaryLanguage ?? "English",
+        primaryLanguage: profile.primaryLanguage || "English",
       });
       setToliId(profile.toli?.id ?? null);
       setAvatarKey(profile.profilePicture?.toliAvatarKey ?? null);
@@ -104,52 +124,57 @@ export function OnboardingPage() {
   }, [displayNameTrimmed, displayNameUnchanged, checkDisplayName]);
 
   useEffect(() => {
-    if (profile?.isComplete) {
+    if (profile?.isComplete && !submittedRef.current) {
       navigate("/profile", { replace: true });
     }
   }, [profile?.isComplete, navigate]);
 
-  async function submit() {
-    if (!authQuery.data || !canSubmit) {
-      return;
+  function closeSetup() {
+    if (!saving) navigate("/", { replace: true });
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!authQuery.data || !canSubmit || saving) return;
+
+    submittedRef.current = true;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const savedProfile = await updateProfile.mutateAsync({
+        username: form.username.trim(),
+        displayName: displayNameTrimmed,
+        dob: form.dob,
+        region: form.region.trim(),
+        primaryLanguage: form.primaryLanguage,
+        languages: [form.primaryLanguage],
+      });
+
+      if (toliId !== (savedProfile.toli?.id ?? null)) {
+        await selectToli({ toliId }).unwrap();
+      }
+
+      // A Toli avatar requires the new membership to be saved first.
+      if (toliId && avatarKey && avatarKey !== PROVIDER_AVATAR_VALUE) {
+        await updatePicture({ type: "toli", avatarKey }).unwrap();
+      } else if (
+        avatarKey === PROVIDER_AVATAR_VALUE &&
+        savedProfile.profilePicture?.type === "toli"
+      ) {
+        await updatePicture({ type: "provider" }).unwrap();
+      }
+
+      navigate("/profile", { replace: true });
+    } catch (error) {
+      setSaveError(
+        profileErrorMessage(error) ?? "Couldn’t save your profile. Try again.",
+      );
+    } finally {
+      setSaving(false);
     }
-
-    await updateProfile.mutateAsync({
-      username: form.username.trim(),
-      displayName: displayNameTrimmed,
-      dob: form.dob,
-      region: form.region.trim(),
-      primaryLanguage: form.primaryLanguage,
-      languages: [form.primaryLanguage],
-    });
-
-    // Toli selection is optional; only call when it changed.
-    if (toliId !== (profile?.toli?.id ?? null)) {
-      await selectToli({ toliId }).unwrap();
-    }
-
-    // Picture follows membership: a Toli avatar needs the new Toli in place.
-    if (toliId && avatarKey && avatarKey !== PROVIDER_AVATAR_VALUE) {
-      await updatePicture({ type: "toli", avatarKey }).unwrap();
-    } else if (
-      avatarKey === PROVIDER_AVATAR_VALUE &&
-      profile?.profilePicture?.type === "toli"
-    ) {
-      await updatePicture({ type: "provider" }).unwrap();
-    }
-
-    navigate("/profile");
   }
 
   const targetedToli = tolisQuery.data?.find((toli) => toli.id === toliId);
-  const saving =
-    updateProfile.isPending ||
-    selectToliState.isLoading ||
-    updatePictureState.isLoading;
-  const saveFailed =
-    updateProfile.isError ||
-    selectToliState.isError ||
-    updatePictureState.isError;
 
   if (authQuery.isLoading || profileQuery.isLoading) {
     return (
@@ -176,140 +201,216 @@ export function OnboardingPage() {
 
   return (
     <AppShell>
-      <section className="mx-auto max-w-2xl px-4 py-6">
-        <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
-          <h1 className="text-2xl font-bold text-ink">
-            Complete your profile
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-ink-muted">
-            Required after first login when display name, username, age
-            confirmation, region, or preferred language is missing.
-          </p>
-          <form className="mt-6 grid gap-4">
-            <Label htmlFor="displayName" className="grid gap-2">
-              <span>Display name</span>
-              <Input
-                id="displayName"
-                value={form.displayName}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, displayName: event.target.value }))
-                }
-                placeholder="Rohan"
-                maxLength={80}
-              />
-              {displayNameChecking ? (
-                <span className="text-xs text-ink-muted">Checking availability...</span>
-              ) : null}
-              {!displayNameChecking && !displayNameUnchanged && availabilityForCurrentInput?.available ? (
-                <span className="text-xs text-emerald-600">Display name is available.</span>
-              ) : null}
-              {displayNameTaken ? (
-                <span className="text-xs text-danger-ink">
-                  This display name is taken. Names are case-insensitive.
-                </span>
-              ) : null}
-            </Label>
-            <Label htmlFor="username" className="grid gap-2">
-              <span>Username</span>
-              <Input
-                id="username"
-                value={form.username}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, username: event.target.value }))
-                }
-                placeholder="your_username"
-              />
-            </Label>
-            <Label htmlFor="dob" className="grid gap-2">
-              <span>Date of birth</span>
-              <Input
-                id="dob"
-                value={form.dob}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, dob: event.target.value }))
-                }
-                type="date"
-              />
-            </Label>
-            <Label htmlFor="region" className="grid gap-2">
-              <span>Region</span>
-              <Input
-                id="region"
-                value={form.region}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, region: event.target.value }))
-                }
-                placeholder="India"
-              />
-            </Label>
-            <Label htmlFor="language" className="grid gap-2">
-              <span>Preferred language</span>
-              <Select
-                id="language"
-                value={form.primaryLanguage}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    primaryLanguage: event.target.value,
-                  }))
-                }
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) closeSetup();
+        }}
+      >
+        <DialogContent
+          className="flex max-h-[min(88dvh,44rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-xl sm:rounded-xl"
+          closeDisabled={saving}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            titleRef.current?.focus();
+          }}
+        >
+          <DialogHeader className="shrink-0 border-b border-line px-5 py-4 pr-16 text-left">
+            <DialogTitle ref={titleRef} tabIndex={-1}>
+              Complete your profile
+            </DialogTitle>
+            <DialogDescription>
+              Set up your name and a few basic details.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+            <div className="sidebar-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+              <fieldset
+                disabled={saving}
+                className="min-w-0 border-b border-line pb-4"
               >
-                <option>English</option>
-                <option>Hindi</option>
-                <option>Tamil</option>
-                <option>Telugu</option>
-                <option>Bengali</option>
-                <option>Marathi</option>
-              </Select>
-            </Label>
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">Choose your Toli (optional)</span>
-              {tolisQuery.isLoading ? (
-                <p className="text-xs text-ink-muted">Loading Tolies...</p>
-              ) : (
-                <ToliPicker
-                  tolis={tolisQuery.data ?? []}
-                  value={toliId}
-                  onChange={(id) => {
-                    setToliId(id);
-                    setAvatarKey(null);
-                  }}
-                />
-              )}
+                <legend className="mb-3 text-sm font-semibold">
+                  Profile details
+                </legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <Label className={fieldClass} htmlFor="displayName">
+                      Display name
+                      <Input
+                        id="displayName"
+                        autoComplete="nickname"
+                        required
+                        maxLength={80}
+                        aria-describedby="onboarding-name-status"
+                        aria-invalid={displayNameTaken}
+                        value={form.displayName}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            displayName: event.target.value,
+                          }))
+                        }
+                      />
+                    </Label>
+                    <div
+                      id="onboarding-name-status"
+                      role="status"
+                      className="text-xs"
+                    >
+                      {displayNameChecking && (
+                        <p className="mt-1.5 text-ink-muted">Checking availability…</p>
+                      )}
+                      {displayNameCheckFailed && (
+                        <p className="mt-1.5 text-ink-muted">
+                          Couldn’t check availability. You can still save.
+                        </p>
+                      )}
+                      {displayNameTaken && (
+                        <p className="mt-1.5 text-danger-ink">This display name is taken.</p>
+                      )}
+                      {!displayNameChecking &&
+                        !displayNameCheckFailed &&
+                        !displayNameUnchanged &&
+                        availabilityForCurrentInput?.available && (
+                          <p className="mt-1.5 text-success-ink">Display name is available.</p>
+                        )}
+                    </div>
+                  </div>
+                  <Label className={fieldClass} htmlFor="username">
+                    Username
+                    <Input
+                      id="username"
+                      autoComplete="username"
+                      required
+                      minLength={3}
+                      maxLength={24}
+                      value={form.username}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          username: event.target.value,
+                        }))
+                      }
+                    />
+                  </Label>
+                  <Label className={fieldClass} htmlFor="dob">
+                    Date of birth
+                    <Input
+                      id="dob"
+                      type="date"
+                      autoComplete="bday"
+                      required
+                      value={form.dob}
+                      onChange={(event) =>
+                        setForm((current) => ({ ...current, dob: event.target.value }))
+                      }
+                    />
+                  </Label>
+                  <Label className={fieldClass} htmlFor="region">
+                    Region
+                    <Input
+                      id="region"
+                      autoComplete="address-level1"
+                      required
+                      value={form.region}
+                      onChange={(event) =>
+                        setForm((current) => ({ ...current, region: event.target.value }))
+                      }
+                    />
+                  </Label>
+                  <Label className={fieldClass} htmlFor="language">
+                    Preferred language
+                    <Select
+                      id="language"
+                      required
+                      value={form.primaryLanguage}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          primaryLanguage: event.target.value,
+                        }))
+                      }
+                    >
+                      {form.primaryLanguage &&
+                        !LANGUAGES.includes(form.primaryLanguage) && (
+                          <option>{form.primaryLanguage}</option>
+                        )}
+                      {LANGUAGES.map((language) => (
+                        <option key={language}>{language}</option>
+                      ))}
+                    </Select>
+                  </Label>
+                </div>
+              </fieldset>
+
+              <fieldset disabled={saving} className="min-w-0 space-y-3">
+                <legend className="mb-3 text-sm font-semibold">
+                  Choose your Toli (optional)
+                </legend>
+                {tolisQuery.isLoading ? (
+                  <p role="status" className="text-xs text-ink-muted">Loading Tolies…</p>
+                ) : tolisQuery.data?.length ? (
+                  <ToliPicker
+                    tolis={tolisQuery.data}
+                    value={toliId}
+                    onChange={(id) => {
+                      setToliId(id);
+                      setAvatarKey(null);
+                    }}
+                  />
+                ) : (
+                  <p className="text-sm text-ink-muted">
+                    {tolisQuery.isError
+                      ? "Couldn’t load Tolies. You can still save your profile."
+                      : "No Tolies are available right now."}
+                  </p>
+                )}
+                {targetedToli && (
+                  <ToliAvatarPicker
+                    avatars={targetedToli.avatars}
+                    toliName={targetedToli.name}
+                    value={
+                      avatarKey ??
+                      (profile?.profilePicture?.type === "provider"
+                        ? PROVIDER_AVATAR_VALUE
+                        : null)
+                    }
+                    providerAvatarUrl={profile?.avatarUrl ?? null}
+                    onChange={setAvatarKey}
+                  />
+                )}
+              </fieldset>
             </div>
-            {targetedToli ? (
-              <div className="grid gap-2">
-                <span className="text-sm font-medium">Pick your avatar</span>
-                <ToliAvatarPicker
-                  avatars={targetedToli.avatars}
-                  toliName={targetedToli.name}
-                  value={
-                    avatarKey ??
-                    (profile?.profilePicture?.type === "provider"
-                      ? PROVIDER_AVATAR_VALUE
-                      : null)
-                  }
-                  providerAvatarUrl={profile?.avatarUrl ?? null}
-                  onChange={setAvatarKey}
-                />
+
+            <div className="shrink-0 border-t border-line bg-surface px-5 pt-3 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))]">
+              {saveError && (
+                <p role="alert" className="mb-2 text-sm text-danger-ink">{saveError}</p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className={PROFILE_ACTION}
+                  disabled={saving}
+                  onClick={closeSetup}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className={PROFILE_ACTION}
+                  disabled={!canSubmit || saving}
+                >
+                  {saving ? "Saving…" : "Save profile"}
+                </Button>
               </div>
-            ) : null}
-            {saveFailed ? (
-              <p className="rounded-md border border-danger bg-danger-soft p-3 text-sm text-danger-ink">
-                Could not save profile. Please check the backend response and try
-                again.
-              </p>
-            ) : null}
-            <Button
-              type="button"
-              onClick={submit}
-              disabled={!canSubmit || saving}
-            >
-              {saving ? "Saving..." : "Save profile"}
-            </Button>
+            </div>
           </form>
-        </div>
-      </section>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

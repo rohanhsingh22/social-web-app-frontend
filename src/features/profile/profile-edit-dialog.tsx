@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useUpdateMyProfile } from "@/features/profile/api";
 import { PROFILE_ACTION } from "@/features/profile/profile-presentation";
+import { profileErrorMessage } from "@/lib/profile-errors";
 import {
   DEFAULT_CHARACTER_CONFIG,
   type CharacterConfig,
@@ -223,8 +224,8 @@ export function ProfileEditDialog({
         interests,
       });
       setOpen(false);
-    } catch {
-      setError("Couldn’t save your profile. Check your details and try again.");
+    } catch (failure) {
+      setError(profileErrorMessage(failure) ?? "Couldn’t save your profile. Check your details and try again.");
     }
   }
 

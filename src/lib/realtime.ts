@@ -132,43 +132,13 @@ export async function createNotificationsSocket(): Promise<Socket> {
   });
 }
 
-export type HomeSocketStatus =
-  | "idle"
-  | "connecting"
-  | "connected"
-  | "reconnecting"
-  | "disconnected";
-
-export type HomeInvitationPayload = {
-  id: string;
-  homeId: string;
-  inviterId: string;
-  inviteeId: string;
-  status?: string;
-  expiresAt: string;
-};
-
-export type HomeJoinRequestPayload = {
-  id: string;
-  homeId: string;
-  requesterId: string;
-  targetMemberId: string;
-  status?: string;
-  expiresAt: string;
-};
-
-export type HomeStatePayload = {
-  userIds?: string[];
-};
-
-export async function createHomeSocket(): Promise<Socket> {
-  const token = await ensureFreshAccessToken();
-
+export function createHomeSocket(): Socket {
   return io(`${config.realtimeUrl}${REALTIME_HOME_NAMESPACE}`, {
-    autoConnect: true,
+    autoConnect: false,
     transports: ["websocket", "polling"],
-    auth: token ? { token } : undefined,
-    extraHeaders: token ? { Authorization: `Bearer ${token}` } : undefined,
+    auth: (callback) => {
+      void ensureFreshAccessToken().then((token) => callback(token ? { token } : {}));
+    },
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,

@@ -138,7 +138,9 @@ export function useChannelSocket(
       );
 
       socket.on("channel:error", (payload: ChannelErrorPayload) => {
-        setChannelMeta((current) => ({ ...current, error: payload }));
+        if (payload.code !== "RATE_LIMITED") {
+          setChannelMeta((current) => ({ ...current, error: payload }));
+        }
         handlersRef.current.onError?.(payload);
       });
 

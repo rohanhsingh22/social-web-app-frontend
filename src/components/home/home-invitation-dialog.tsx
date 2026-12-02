@@ -11,7 +11,6 @@ import {
   remainingSeconds,
 } from "@/features/home/home-countdown";
 import { homeErrorMessage } from "@/features/home/home-errors";
-import { HomeFullDialog } from "@/components/home/home-full-dialog";
 import type { HomeInvitation } from "@/types/domain";
 
 // Incoming Home invitation popup (spec #86): global overlay, 20s visual
@@ -19,9 +18,11 @@ import type { HomeInvitation } from "@/types/domain";
 export function HomeInvitationDialog({
   invitation,
   onDone,
+  onFull,
 }: {
   invitation: HomeInvitation;
   onDone: () => void;
+  onFull: () => void;
 }) {
   const navigate = useNavigate();
   const actions = useHomeActions();
@@ -30,7 +31,6 @@ export function HomeInvitationDialog({
     remainingSeconds(invitation.expiresAt),
   );
   const [failedCode, setFailedCode] = useState<string | null>(null);
-  const [fullOpen, setFullOpen] = useState(false);
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
 
   const inviterName =
@@ -38,23 +38,17 @@ export function HomeInvitationDialog({
     "Someone";
 
   useEffect(() => {
-    setSecondsLeft(remainingSeconds(invitation.expiresAt));
-    setFailedCode(null);
-    setFullOpen(false);
-    setBusy(null);
-  }, [invitation.id, invitation.expiresAt]);
+    if (secondsLeft <= 0 && !busy) {
+      onDone();
+    }
+  }, [busy, secondsLeft, onDone]);
 
   useEffect(() => {
-    if (secondsLeft <= 0) {
-      onDone();
-      return;
-    }
-
     const timer = window.setInterval(() => {
       setSecondsLeft(remainingSeconds(invitation.expiresAt));
-    }, 1000);
+    }, 250);
     return () => window.clearInterval(timer);
-  }, [invitation.expiresAt, secondsLeft, onDone]);
+  }, [invitation.expiresAt]);
 
   async function handleAccept() {
     setBusy("accept");
@@ -66,11 +60,10 @@ export function HomeInvitationDialog({
     } catch (error) {
       const code = getHomeErrorCode(error);
       if (code === "HOME_FULL") {
-        onDone();
-        setFullOpen(true);
+        onFull();
         return;
       }
-      setFailedCode(code);
+      setFailedCode(code ?? "UNKNOWN");
     } finally {
       setBusy(null);
     }
@@ -86,7 +79,7 @@ export function HomeInvitationDialog({
       // Expired invites reject the same as dismissal — only surface the
       // unexpected.
       if (code !== "INVITATION_EXPIRED") {
-        setFailedCode(code);
+        setFailedCode(code ?? "UNKNOWN");
         setBusy(null);
         return;
       }
@@ -100,7 +93,7 @@ export function HomeInvitationDialog({
         role="alertdialog"
         aria-label={`Invitation from ${inviterName}`}
         aria-describedby="home-invitation-countdown"
-        className="fixed inset-x-4 bottom-20 z-50 mx-auto w-full max-w-sm rounded-3xl border border-line bg-surface p-4 shadow-xl sm:inset-x-auto sm:bottom-8 sm:right-8 sm:mx-0"
+        className="fixed inset-x-4 bottom-20 z-50 mx-auto max-w-sm rounded-3xl border border-line bg-surface p-4 shadow-xl sm:inset-x-auto sm:bottom-8 sm:right-8 sm:mx-0 sm:w-full"
       >
         <p className="text-sm text-ink">
           <span className="font-semibold">{inviterName}</span> invited you to
@@ -142,7 +135,6 @@ export function HomeInvitationDialog({
           </Button>
         </div>
       </div>
-      <HomeFullDialog open={fullOpen} onOpenChange={setFullOpen} />
     </>
   );
 }

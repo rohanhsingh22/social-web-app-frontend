@@ -20,12 +20,14 @@ export function ChannelMessageRow({
   message,
   own,
   continuation,
+  animateEntrance,
   onProfile,
   onReport,
 }: {
   message: ChannelMessage;
   own: boolean;
   continuation: boolean;
+  animateEntrance: boolean;
   onProfile: (publicUserId: string) => void;
   onReport?: () => void;
 }) {
@@ -149,6 +151,7 @@ export function ChannelMessageRow({
             "channel-message-bubble max-w-full rounded-2xl border px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]",
             !continuation && (own ? "rounded-tr-md" : "rounded-tl-md"),
             own && "channel-message-own",
+            animateEntrance && "channel-message-enter",
           )}
           title={continuation ? time : undefined}
         >

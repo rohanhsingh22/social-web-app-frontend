@@ -22,6 +22,7 @@ export function CharacterRenderer({
   animation = "idle",
   animate = true,
   presentation,
+  onLoadFailure,
 }: {
   character?: {
     definitionId: string;
@@ -34,6 +35,7 @@ export function CharacterRenderer({
   animation?: CharacterAnimationKind;
   animate?: boolean;
   presentation?: "home";
+  onLoadFailure?: () => void;
 }) {
   const resolved: ResolvedCharacter = resolveCharacter(
     character ?? config ?? DEFAULT_CHARACTER_CONFIG,
@@ -62,6 +64,7 @@ export function CharacterRenderer({
         scale={scale}
         opacity={opacity}
         presentation={presentation}
+        onLoadFailure={onLoadFailure}
       />
       <group position={position} scale={[scale, scale, scale]}>
         {showKaiHair && (

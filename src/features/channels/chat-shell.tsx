@@ -8,7 +8,7 @@ import {
   SendHorizonal,
   Users,
 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { LockedPanel } from "@/components/common/locked-panel";
 import { EmptyState } from "@/components/common/empty-state";
@@ -182,17 +182,10 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     ...initialMessages,
     ...messageState.live,
   ];
-  const visibleMessages = isToliRoute
-    ? Array.from(
-        new Map(
-          loadedMessages
-            .filter(
-              (item) => !messageState.formerToliSenders.has(item.sender.id),
-            )
-            .map((item) => [item.id, item]),
-        ).values(),
-      )
-    : loadedMessages;
+  const visibleMessages = Array.from(
+    new Map(loadedMessages.map((item) => [item.id, item])).values(),
+  ).filter((item) => !messageState.formerToliSenders.has(item.sender.id));
+  const liveMessageIds = new Set(messageState.live.map((item) => item.id));
   const nextCursor = messageState.cursor;
 
   const [loadOlder, loadOlderResult] = useLazyChannelMessagesQuery();
@@ -284,7 +277,8 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
   useEffect(() => {
     if (messageState.live.length > 0 && isPinnedToBottomRef.current) {
-      scrollToBottom("smooth");
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      scrollToBottom(reduceMotion.matches ? "auto" : "smooth");
     }
   }, [messageState.live]);
 
@@ -298,14 +292,16 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   } = useChannelSocket(
     isToliRoute ? membersScope?.channelId : activeChannel?.id,
     {
-      onMessage: useCallback((incoming: ChannelMessage) => {
+      onMessage: (incoming) => {
+        if (initialMessages.some((item) => item.id === incoming.id)) return;
         setMessageState((current) =>
           current.channelId !== incoming.channelId ||
+          current.older.some((item) => item.id === incoming.id) ||
           current.live.some((item) => item.id === incoming.id)
             ? current
             : { ...current, live: [...current.live, incoming] },
         );
-      }, []),
+      },
       onToliMembership: ({ channelId, userId, member }) => {
         if (membersScope?.channelId !== channelId) return;
         setMessageState((current) => {
@@ -659,6 +655,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                       message={item}
                       own={own}
                       continuation={continuation}
+                      animateEntrance={liveMessageIds.has(item.id)}
                       onProfile={(publicUserId) =>
                         void navigate(`/profile/${publicUserId}`)
                       }
