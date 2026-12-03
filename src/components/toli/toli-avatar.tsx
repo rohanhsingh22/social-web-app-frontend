@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   resolveToliAvatarImage,
@@ -11,11 +12,13 @@ export function ToliAvatar({
   name,
   size = 40,
   className,
+  iconFallback = false,
 }: {
   avatarKey: string;
   name: string;
   size?: number;
   className?: string;
+  iconFallback?: boolean;
 }) {
   const src = resolveToliAvatarImage(avatarKey);
   const [failed, setFailed] = useState(false);
@@ -50,7 +53,11 @@ export function ToliAvatar({
         className,
       )}
     >
-      <span aria-hidden>{toliAvatarLabel(avatarKey)}</span>
+      {iconFallback ? (
+        <UserRound className="size-1/2" aria-hidden />
+      ) : (
+        <span aria-hidden>{toliAvatarLabel(avatarKey)}</span>
+      )}
       <span className="sr-only">{name}</span>
     </span>
   );

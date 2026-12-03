@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { avatarColor } from "@/lib/channel-colors";
 import { ToliAvatar } from "@/components/toli/toli-avatar";
@@ -25,13 +26,15 @@ type UserAvatarProps = {
   user: AvatarUser;
   size?: number;
   // "showcase" keeps the brand-ring photo style used across chat/DMs/
-  // thoughts; "initial" is the plain colored-initial style (user menu).
-  fallback?: "showcase" | "initial";
+  // thoughts. "initial" and "icon" use a compact circle for lists.
+  fallback?: AvatarFallbackStyle;
   className?: string;
 };
 
+export type AvatarFallbackStyle = "showcase" | "initial" | "icon";
+
 // Single 2D user avatar for the whole app — always a circle. Resolution
-// order: Toli catalog image by key -> provider photo URL -> initial
+// order: Toli catalog image by key -> provider photo URL -> configured
 // fallback. Never renders the 3D character (see components/character).
 export function UserAvatar({
   user,
@@ -50,6 +53,7 @@ export function UserAvatar({
         avatarKey={toliKey}
         name={user.displayName}
         size={size}
+        iconFallback={fallback === "icon"}
         className={className}
       />
     );
@@ -61,7 +65,7 @@ export function UserAvatar({
   const photoUrl = user.avatarUrl ?? user.profilePicture?.avatarUrl ?? null;
 
   return (
-    <ProviderAvatar
+    <PhotoAvatar
       user={user}
       photoUrl={photoUrl}
       size={size}
@@ -71,7 +75,7 @@ export function UserAvatar({
   );
 }
 
-function ProviderAvatar({
+function PhotoAvatar({
   user,
   photoUrl,
   size,
@@ -89,7 +93,7 @@ function ProviderAvatar({
 
   const showImage = Boolean(photoUrl) && !failed;
 
-  if (fallback === "initial") {
+  if (fallback !== "showcase") {
     const color = avatarColor(user.displayName || user.username || "?");
     return (
       <AvatarPrimitive
@@ -104,7 +108,11 @@ function ProviderAvatar({
           />
         ) : null}
         <AvatarFallback className={cn("rounded-full font-semibold text-sm", color.bg, color.text)}>
-          {(user.displayName || "?").slice(0, 1).toUpperCase()}
+          {fallback === "icon" ? (
+            <UserRound className="size-1/2" aria-hidden />
+          ) : (
+            (user.displayName || "?").slice(0, 1).toUpperCase()
+          )}
         </AvatarFallback>
       </AvatarPrimitive>
     );

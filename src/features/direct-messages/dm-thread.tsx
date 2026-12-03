@@ -25,9 +25,11 @@ import type { DirectMessage, DmConversationMember } from "@/types/domain";
 export function DmThread({
   conversationId,
   recipient,
+  unreadCount = 0,
 }: {
   conversationId: string;
   recipient?: DmConversationMember["profile"];
+  unreadCount?: number;
 }) {
   const navigate = useNavigate();
   const authQuery = useAuthSession();
@@ -44,20 +46,18 @@ export function DmThread({
   const [markConversationRead] = useMarkNotificationsReadMutation();
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
-  // Actively viewing the thread clears its DM notifications (read state is
-  // maintained; no toast noise while reading). The ref guard fires once per
-  // conversation even under StrictMode remounts, so no duplicate requests.
+  // Clear the thread on open and when a delayed DM notification arrives.
   const markedConversationRef = useRef<string | null>(null);
   useEffect(() => {
     if (
       isLoggedIn &&
       conversationId &&
-      markedConversationRef.current !== conversationId
+      (markedConversationRef.current !== conversationId || unreadCount > 0)
     ) {
       markedConversationRef.current = conversationId;
       void markConversationRead({ conversationId });
     }
-  }, [conversationId, isLoggedIn, markConversationRead]);
+  }, [conversationId, isLoggedIn, markConversationRead, unreadCount]);
   const messagePage = messagesQuery.currentData;
   const loadingMessages =
     messagesQuery.isLoading || (messagesQuery.isFetching && !messagePage);
@@ -325,7 +325,7 @@ export function DmThread({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Header */}
-      <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3">
+      <header className="channel-chat-header flex items-center gap-3 border-b px-4 py-3">
         <button
           type="button"
           onClick={() => navigate("/messages")}
@@ -414,7 +414,7 @@ export function DmThread({
       </div>
 
       {/* Composer */}
-      <footer className="border-t border-line bg-surface p-3">
+      <footer className="channel-chat-footer border-t p-3">
         {!isLoggedIn ? (
           <div className="mb-3 rounded-xl border border-brand-soft bg-brand-soft p-4">
             <p className="text-sm font-bold text-ink">Login to chat</p>

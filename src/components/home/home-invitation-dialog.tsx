@@ -26,7 +26,7 @@ export function HomeInvitationDialog({
 }) {
   const navigate = useNavigate();
   const actions = useHomeActions();
-  const { data: connections = [] } = useHomeConnections(true);
+  const { data: connections = [] } = useHomeConnections(!invitation.inviterName);
   const [secondsLeft, setSecondsLeft] = useState(() =>
     remainingSeconds(invitation.expiresAt),
   );
@@ -34,6 +34,7 @@ export function HomeInvitationDialog({
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
 
   const inviterName =
+    invitation.inviterName ??
     connections.find((c) => c.userId === invitation.inviterId)?.displayName ??
     "Someone";
 

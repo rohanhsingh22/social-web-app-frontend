@@ -16,7 +16,7 @@ import type { HomeMember } from "@/types/domain";
 import { getIdentityCardState } from "./home-identity";
 
 const actionClass =
-  "h-auto min-h-8 w-full justify-start rounded-none border-t border-[#f0c68f]/15 px-2.5 py-1.5 text-left text-xs! font-semibold! whitespace-normal hover:bg-white/10 hover:text-white focus-visible:-outline-offset-2! focus-visible:outline-[#ffc37a]! pointer-coarse:min-h-11";
+  "h-auto min-h-8 w-full justify-start rounded-none border-t border-[#f0c68f]/15 px-2.5 py-1.5 text-left text-xs! font-semibold! whitespace-normal enabled:cursor-pointer hover:bg-white/5 hover:text-white focus-visible:-outline-offset-2! focus-visible:outline-[#ffc37a]! pointer-coarse:min-h-11";
 const primaryActionClass = `${actionClass} text-[#ffd09b]`;
 const secondaryActionClass = `${actionClass} text-[#f5eee6]`;
 

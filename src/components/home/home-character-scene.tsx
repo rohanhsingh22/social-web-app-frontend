@@ -340,17 +340,16 @@ export function HomeCharacterScene({
         )}
         <HomeAmbientAudio theme={theme} />
         {/* The scene supplies the anchors. The labels keep the app's router and store. */}
-        {uniqueMembers.map((member, index) => {
+        {uniqueMembers.map((member) => {
           const target = labelTargets.get(member.userId);
           if (!target) return null;
-          const x = layout.positions[index]?.[0] ?? 0;
           return createPortal(
             <HomeCharacterLabel
               member={member}
               speaking={speaking.has(member.userId)}
               microphoneEnabled={microphones?.get(member.userId)}
               expanded={expandedUserId === member.userId}
-              align={x < 0 ? "left" : x > 0 ? "right" : "center"}
+              anchored
               onToggle={toggleMember}
               onCollapse={collapseMember}
             />,

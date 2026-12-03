@@ -2,10 +2,11 @@ import { skipToken } from "@reduxjs/toolkit/query";
 import { baseApi } from "@/rtk/base-api";
 import {
   normalizeChannel,
+  normalizeChannelHomeStatus,
   normalizeChannelMessagePage,
   normalizeChannels,
 } from "@/lib/normalizers";
-import type { Channel, ChannelMessagePage } from "@/types/domain";
+import type { Channel, ChannelHomeStatus, ChannelMessagePage } from "@/types/domain";
 
 export type ChannelMessagesQueryArgs = {
   slug: string;
@@ -71,10 +72,20 @@ export const channelsApi = baseApi.injectEndpoints({
         { type: "ChannelMessages", id: slug },
       ],
     }),
+    channelMessageSenderPresence: builder.query<ChannelHomeStatus, { messageId: string; viewerId: string }>({
+      query: ({ messageId }) => ({
+        url: `/channels/messages/${encodeURIComponent(messageId)}/sender-presence`,
+        cache: "no-store",
+      }),
+      transformResponse: (response: { data?: unknown }) =>
+        normalizeChannelHomeStatus(response?.data),
+      keepUnusedDataFor: 0,
+    }),
   }),
 });
 
 export const {
+  useChannelMessageSenderPresenceQuery,
   useChannelMessagesQuery,
   useChannelQuery,
   useChannelsQuery,

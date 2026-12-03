@@ -9,6 +9,8 @@ import { ConversationList } from "@/features/direct-messages/conversation-list";
 import { DmThread } from "@/features/direct-messages/dm-thread";
 import { SettingsPanel } from "@/features/settings/settings-panel";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import "@/features/channels/chat-shell.css";
 
 export function MessagesPage() {
   const authQuery = useAuthSession();
@@ -52,10 +54,13 @@ export function MessagesPage() {
 
   return (
     <AppShell>
-      <section className="flex h-[calc(100vh-4rem)] lg:h-dvh overflow-hidden">
+      <section className="chat-background flex h-[calc(100dvh-4rem)] overflow-hidden lg:h-dvh">
         {/* Conversation list */}
-        <aside className="w-80 shrink-0 overflow-y-auto border-r border-line bg-surface">
-          <div className="border-b border-line p-4">
+        <aside className={cn(
+          "channel-chat-roster w-full shrink-0 overflow-y-auto lg:w-80 lg:border-r",
+          conversationId && "hidden lg:block",
+        )}>
+          <div className="channel-chat-header border-b p-4">
             <h1 className="text-xl font-bold text-ink">Messages</h1>
           </div>
 
@@ -86,14 +91,15 @@ export function MessagesPage() {
         </aside>
 
         {/* Chat thread / empty state */}
-        <main className="flex-1 overflow-hidden">
+        <main className={cn("min-w-0 flex-1 overflow-hidden", !conversationId && "hidden lg:block")}>
           {conversationId && !conversationUnavailable ? (
             <DmThread
               conversationId={conversationId}
               recipient={selectedConversation?.otherUser.profile}
+              unreadCount={selectedConversation?.unreadCount}
             />
           ) : (
-            <div className="flex h-full min-h-0 items-center justify-center p-6">
+            <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6">
               <EmptyState
                 title={
                   conversationUnavailable
@@ -101,8 +107,13 @@ export function MessagesPage() {
                     : "Select a conversation"
                 }
                 message="Choose a conversation from the list to start chatting."
-                className="w-full max-w-sm"
+                className="channel-chat-empty w-full max-w-sm"
               />
+              {conversationUnavailable && (
+                <Button asChild variant="outline" className="lg:hidden">
+                  <Link to="/messages">Back to messages</Link>
+                </Button>
+              )}
             </div>
           )}
         </main>
