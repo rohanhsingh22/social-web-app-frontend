@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { PersonRow } from "@/components/common/person-row";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,16 +66,16 @@ export function ToliMembersList({
       <ul aria-label="Toli members" className="space-y-0.5">
         {members.map((member) => (
           <li key={member.id}>
-            <Link
-              to={`/profile/${encodeURIComponent(member.publicUserId ?? member.id)}`}
-              className="block rounded-lg px-2.5 py-2 text-sm hover:bg-surface-hover focus-visible:bg-surface-hover"
-            >
-              <PersonRow
-                user={member}
-                avatarSize={36}
-                avatarFallback="initial"
-              />
-            </Link>
+            <PersonRow
+              user={member}
+              publicUserId={member.publicUserId}
+              rowLink={{
+                to: `/profile/${encodeURIComponent(member.publicUserId ?? member.id)}`,
+              }}
+              avatarSize={36}
+              avatarFallback="initial"
+              className="rounded-lg px-2.5 py-2 text-sm hover:bg-surface-hover"
+            />
           </li>
         ))}
       </ul>

@@ -34,15 +34,21 @@ export function useNotificationsSocket(enabled: boolean) {
 
       socket = createdSocket;
 
-      socket.on("connection:changed", () => {
+      const refreshConnectionViews = () => {
         dispatchRef.current(
           baseApi.util.invalidateTags([
+            "Blocks",
             "Connections",
             "UserSearch",
             "DmConversations",
+            "ChannelMessages",
+            "ToliMessages",
+            "Profile",
           ]),
         );
-      });
+      };
+      socket.on("connection:changed", refreshConnectionViews);
+      socket.io.on("reconnect", refreshConnectionViews);
 
       socket.on("notification:new", () => {
         dispatchRef.current(baseApi.util.invalidateTags(["Notifications"]));

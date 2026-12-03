@@ -78,6 +78,7 @@ export type DmMessagePayload = {
   sender: {
     id?: string;
     profile?: {
+      publicUserId?: string;
       username?: string;
       displayName?: string;
       avatarUrl?: string;

@@ -274,6 +274,26 @@ describe("normalizeHomeState", () => {
 });
 
 describe("normalizeHomeConnections", () => {
+  it("only keeps valid offline durations for offline connections", () => {
+    const connections = normalizeHomeConnections({
+      data: {
+        connections: [
+          { userId: "recent", presence: "offline", offlineForSeconds: 120 },
+          { userId: "hidden", presence: "offline", offlineForSeconds: null },
+          { userId: "online", presence: "online", offlineForSeconds: 120 },
+          { userId: "invalid", presence: "offline", offlineForSeconds: -1 },
+        ],
+      },
+    });
+
+    expect(connections.map((connection) => connection.offlineForSeconds)).toEqual([
+      120,
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it("classifies AVAILABLE, MY_HOME, and OTHER_HOME", () => {
     const connections = normalizeHomeConnections({
       data: {

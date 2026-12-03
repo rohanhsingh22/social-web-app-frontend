@@ -24,6 +24,7 @@ const HOME_ERROR_COPY: Record<string, string> = {
   HOME_NOT_FOUND: "That Home no longer exists.",
   USER_UNAVAILABLE: "That user isn't available right now.",
   VOICE_UNAVAILABLE: "Voice isn't available right now. Try again later.",
+  VOICE_REQUIRES_PEER: "Voice starts when someone else joins your Home.",
   HOME_DISABLED: "Home is temporarily unavailable. Check back soon.",
   VOICE_CONNECT_FAILED: "Couldn't connect voice. Check your connection.",
   VOICE_RECONNECT_FAILED:

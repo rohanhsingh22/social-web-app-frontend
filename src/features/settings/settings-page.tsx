@@ -14,7 +14,7 @@ import {
 import { useDispatch } from "react-redux";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { ProfileAvatar } from "@/components/common/user-profile-menu";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -116,7 +116,7 @@ function AccountSettings() {
     <div className="grid gap-5">
       <SettingsPanel title="Your account">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-4 sm:px-5">
-          {user && <UserAvatar user={user} size={48} fallback="initial" />}
+          {user && <ProfileAvatar user={user} size={48} fallback="initial" />}
           <div className="min-w-0 flex-1">
             <p className="wrap-anywhere font-semibold">{user?.displayName}</p>
             {user?.publicUserId && (

@@ -17,6 +17,7 @@ import {
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CharacterAvatar } from "@/components/character/avatar";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { ProfileAvatar } from "@/components/common/user-profile-menu";
 import { AppShell } from "@/components/layout/app-shell";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { Button } from "@/components/ui/button";
@@ -25,15 +26,12 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthSession } from "@/features/auth/api";
 import { useMyProfile, usePublicProfile } from "@/features/profile/api";
-import {
-  ConnectionWidget,
-  ProfileSafetyMenu,
-} from "@/features/profile/profile-actions";
+import { ProfileActions } from "@/features/profile/profile-actions";
 import { ProfileEditDialog } from "@/features/profile/profile-edit-dialog";
 import {
   formatMonthYear,
@@ -122,6 +120,8 @@ function ProfileIdentity({
   publicUserId?: string;
 }) {
   const id = profile.publicUserId ?? publicUserId;
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const avatarTrigger = useRef<HTMLButtonElement>(null);
   const hasPhoto = Boolean(
     profile.avatarUrl ||
     profile.profilePicture?.avatarUrl ||
@@ -135,18 +135,28 @@ function ProfileIdentity({
       className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
     >
       <div className="flex min-w-0 items-center gap-3.5">
-        {hasPhoto ? (
-          <Dialog>
-            <DialogTrigger asChild>
-              <button
-                type="button"
-                aria-label={`View ${profile.displayName}’s profile photo`}
-                className="shrink-0 rounded-full"
-              >
-                <UserAvatar user={profile} size={64} fallback="initial" />
-              </button>
-            </DialogTrigger>
-            <DialogContent className="w-[calc(100%-2rem)] max-w-sm text-center">
+        <ProfileAvatar
+          user={profile}
+          publicUserId={id}
+          size={64}
+          fallback="initial"
+          triggerRef={avatarTrigger}
+        >
+          {hasPhoto && (
+            <DropdownMenuItem onSelect={() => setPhotoOpen(true)}>
+              <Aperture className="size-3.5" aria-hidden /> View photo
+            </DropdownMenuItem>
+          )}
+        </ProfileAvatar>
+        {hasPhoto && (
+          <Dialog open={photoOpen} onOpenChange={setPhotoOpen}>
+            <DialogContent
+              className="w-[calc(100%-2rem)] max-w-sm text-center"
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                avatarTrigger.current?.focus();
+              }}
+            >
               <DialogTitle>Profile photo</DialogTitle>
               <DialogDescription>{profile.displayName}</DialogDescription>
               <UserAvatar
@@ -157,13 +167,6 @@ function ProfileIdentity({
               />
             </DialogContent>
           </Dialog>
-        ) : (
-          <UserAvatar
-            user={profile}
-            size={64}
-            fallback="initial"
-            className="shrink-0"
-          />
         )}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -200,10 +203,11 @@ function ProfileIdentity({
         </div>
       ) : (
         id && (
-          <div className="flex flex-wrap items-start gap-2">
-            <ConnectionWidget publicUserId={id} />
-            <ProfileSafetyMenu publicUserId={id} username={profile.username} />
-          </div>
+          <ProfileActions
+            key={id}
+            publicUserId={id}
+            username={profile.username}
+          />
         )
       )}
     </section>

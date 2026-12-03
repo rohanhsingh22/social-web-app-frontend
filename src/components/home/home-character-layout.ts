@@ -1,3 +1,5 @@
+import type { HomeMember } from "@/types/domain";
+
 // Predefined Home character layouts (spec #75-76). The renderer never
 // invents positions; future arrangements land here without touching 3D code.
 
@@ -6,6 +8,14 @@ export type CharacterPosition = [number, number, number];
 export type HomeCharacterLayout = {
   positions: CharacterPosition[];
   scale: number;
+};
+
+export type HomeCharacterSlot = {
+  member: HomeMember;
+  position: CharacterPosition;
+  scale: number;
+  arriving: boolean;
+  leaving: boolean;
 };
 
 const FULL_LAYOUTS: Record<number, HomeCharacterLayout> = {
@@ -75,5 +85,34 @@ export function getHomeCharacterLayout(
 
   return (
     layout ?? { positions: [[0, 0, 0]] as CharacterPosition[], scale: 0.85 }
+  );
+}
+
+export function updateHomeCharacterSlots(
+  previous: HomeCharacterSlot[],
+  members: HomeMember[],
+  layout: HomeCharacterLayout,
+  animate: boolean,
+): HomeCharacterSlot[] {
+  const previousById = new Map(previous.map((slot) => [slot.member.userId, slot]));
+  const hasEstablishedStage = previous.some((slot) => !slot.leaving);
+  const active = members.map((member, index) => {
+    const existing = previousById.get(member.userId);
+    previousById.delete(member.userId);
+
+    return {
+      member,
+      position: layout.positions[index] ?? layout.positions[0],
+      scale: layout.scale,
+      arriving: existing?.arriving ?? (animate && hasEstablishedStage),
+      leaving: false,
+    };
+  });
+
+  if (!animate || members.length === 0) return active;
+
+  // Keep the old slot until the departing character finishes its motion.
+  return active.concat(
+    Array.from(previousById.values(), (slot) => ({ ...slot, leaving: true })),
   );
 }

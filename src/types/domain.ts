@@ -59,6 +59,7 @@ export type PageInfo = {
 export type ChannelMessagePage = {
   messages: ChannelMessage[];
   pageInfo: PageInfo;
+  visibilityKey?: string;
 };
 
 export type DmConversationMember = {
@@ -66,6 +67,7 @@ export type DmConversationMember = {
   isSelf: boolean;
   profile: {
     userId: string;
+    publicUserId?: string;
     username: string;
     displayName: string;
     avatarUrl: string | null;
@@ -84,11 +86,17 @@ export type DmConversation = {
   type: "direct";
   createdAt: string;
   updatedAt: string;
+  recipientOnline: boolean | null;
   otherUser: {
     userId: string;
     profile: DmConversationMember["profile"];
   };
   latestMessage: DirectMessage | null;
+};
+
+export type DmRecipientPresence = {
+  online: boolean;
+  offlineForSeconds: number | null;
 };
 
 export type DirectMessage = {
@@ -101,6 +109,7 @@ export type DirectMessage = {
   sender: {
     id: string;
     profile: {
+      publicUserId?: string;
       username: string;
       displayName: string;
       avatarUrl: string | null;
@@ -379,6 +388,7 @@ export type HomeConnection = {
   characterConfig: CharacterConfig | null;
   character?: HomeMemberCharacter | null;
   presence: HomePresence;
+  offlineForSeconds: number | null;
   homeState: HomeConnectionState;
   homeMemberCount: number | null;
   canReceiveHomeInvites?: boolean;

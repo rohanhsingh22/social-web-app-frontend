@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { HirotoliId } from "@/components/common/hirotoli-id";
 import { PersonRow } from "@/components/common/person-row";
@@ -38,10 +37,19 @@ export function ThoughtsFeedDetails({ thoughts }: { thoughts: Thought[] }) {
       <div className="grid items-start gap-3 border-t border-line bg-surface-muted/35 p-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <SettingsPanel title="People in this feed">
           <ul className="divide-y divide-line">
-            {authors.map(({ author, count }) => {
-              const identity = (
+            {authors.map(({ author, count }) => (
+              <li
+                key={author.userId}
+                className="flex min-w-0 items-center gap-2 px-3 py-2.5"
+              >
                 <PersonRow
                   user={author}
+                  publicUserId={author.publicUserId}
+                  rowLink={
+                    author.publicUserId
+                      ? { to: `/profile/${encodeURIComponent(author.publicUserId)}` }
+                      : undefined
+                  }
                   avatarSize={36}
                   avatarFallback="initial"
                   toliName={author.toli?.name}
@@ -54,28 +62,11 @@ export function ThoughtsFeedDetails({ thoughts }: { thoughts: Thought[] }) {
                     />
                   }
                 />
-              );
-              return (
-                <li
-                  key={author.userId}
-                  className="flex min-w-0 items-center gap-2 px-3 py-2.5"
-                >
-                  {author.publicUserId ? (
-                    <Link
-                      to={`/profile/${encodeURIComponent(author.publicUserId)}`}
-                      className="min-w-0 flex-1 rounded-md hover:underline"
-                    >
-                      {identity}
-                    </Link>
-                  ) : (
-                    identity
-                  )}
-                  <span className="shrink-0 text-xs text-ink-muted">
-                    {count} {count === 1 ? "post" : "posts"}
-                  </span>
-                </li>
-              );
-            })}
+                <span className="shrink-0 text-xs text-ink-muted">
+                  {count} {count === 1 ? "post" : "posts"}
+                </span>
+              </li>
+            ))}
           </ul>
         </SettingsPanel>
         <RecentActivity />

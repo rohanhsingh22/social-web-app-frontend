@@ -1,19 +1,19 @@
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   Component,
-  Suspense,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import type { PerspectiveCamera } from "three";
+import { MathUtils, Vector3, type PerspectiveCamera } from "three";
 import type { HomeMember, HomeRenderEvent } from "@/types/domain";
 import { useAuthSession } from "@/features/auth/api";
 import { useRecordHomeEventMutation } from "@/features/home/api";
-import { HomeCharacter } from "./home-character";
+import { HomeCharacterPresence } from "./home-character";
 import { HomeCharacterLabel } from "./home-character-label";
 import {
   fitHomeCameraDistance,
@@ -22,7 +22,8 @@ import {
 } from "./home-character-camera";
 import {
   getHomeCharacterLayout,
-  type HomeCharacterLayout,
+  updateHomeCharacterSlots,
+  type HomeCharacterSlot,
 } from "./home-character-layout";
 import { HomeCharacterLoading } from "./home-character-loading";
 import { isWebGLSupported } from "./home-webgl";
@@ -40,30 +41,55 @@ import {
 // Keep a fixed frame and pull back as the group grows or the viewport narrows.
 function CameraRig({
   camera,
-  layout,
+  slots,
+  animate,
 }: {
   camera: HomeCamera;
-  layout: HomeCharacterLayout;
+  slots: HomeCharacterSlot[];
+  animate: boolean;
 }) {
-  const rawCamera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   const { width, height } = useThree((s) => s.size);
+  const ready = useRef(false);
+  const target = useRef(new Vector3(...camera.target));
+  const distance = useMemo(
+    () =>
+      fitHomeCameraDistance(
+        camera,
+        slots.map((slot) => slot.position),
+        Math.max(0, ...slots.map((slot) => slot.scale)),
+        width > 0 && height > 0 ? width / height : 1,
+      ),
+    [camera, slots, width, height],
+  );
 
   useEffect(() => {
-    const perspective = rawCamera as PerspectiveCamera;
-    const aspect = width > 0 && height > 0 ? width / height : 1;
-    const distance = fitHomeCameraDistance(
-      camera,
-      layout.positions,
-      layout.scale,
-      aspect,
-    );
-    perspective.position.set(camera.position[0], camera.position[1], distance);
-    perspective.fov = camera.fov;
-    perspective.updateProjectionMatrix();
-    perspective.lookAt(...camera.target);
     invalidate();
-  }, [camera, rawCamera, layout, width, height, invalidate]);
+  }, [animate, camera, distance, invalidate]);
+
+  useFrame((state, delta) => {
+    const perspective = state.camera as PerspectiveCamera;
+    const blend =
+      animate && ready.current ? 1 - Math.exp(-10 * Math.min(delta, 0.05)) : 1;
+    const [x, y] = camera.position;
+    perspective.position.set(
+      MathUtils.lerp(perspective.position.x, x, blend),
+      MathUtils.lerp(perspective.position.y, y, blend),
+      MathUtils.lerp(perspective.position.z, distance, blend),
+    );
+    if (Math.abs(perspective.fov - camera.fov) > 0.001) {
+      perspective.fov = MathUtils.lerp(perspective.fov, camera.fov, blend);
+      perspective.updateProjectionMatrix();
+    }
+    const [targetX, targetY, targetZ] = camera.target;
+    target.current.set(
+      MathUtils.lerp(target.current.x, targetX, blend),
+      MathUtils.lerp(target.current.y, targetY, blend),
+      MathUtils.lerp(target.current.z, targetZ, blend),
+    );
+    perspective.lookAt(target.current);
+    ready.current = true;
+  }, -1);
 
   return null;
 }
@@ -186,6 +212,27 @@ export function HomeCharacterScene({
   const reducedMotion = usePrefersReducedMotion();
   const tabVisible = useTabVisible();
   const animate = !reducedMotion && uniqueMembers.length > 0;
+  const rosterInput = useMemo(
+    () => ({ members: uniqueMembers, compact, animate }),
+    [uniqueMembers, compact, animate],
+  );
+  const [roster, setRoster] = useState(() => ({
+    input: rosterInput,
+    slots: updateHomeCharacterSlots([], uniqueMembers, layout, animate),
+  }));
+  let slots = roster.slots;
+  if (roster.input !== rosterInput) {
+    slots = updateHomeCharacterSlots(slots, uniqueMembers, layout, animate);
+    setRoster({ input: rosterInput, slots });
+  }
+  const removeExitedCharacter = useCallback((userId: string) => {
+    setRoster((current) => ({
+      ...current,
+      slots: current.slots.filter(
+        (slot) => !slot.leaving || slot.member.userId !== userId,
+      ),
+    }));
+  }, []);
   const liveAccent = useAccentColor();
   const accent = accentColor ?? liveAccent;
   // Deterministic fallback: context-creation failures (disabled GPU,
@@ -250,7 +297,6 @@ export function HomeCharacterScene({
       <div className="relative isolate h-full overflow-hidden">
         <Canvas
           shadows
-          camera={{ position: camera.position, fov: camera.fov }}
           dpr={compact ? [1, 1.35] : [1, 1.75]}
           frameloop={tabVisible ? (animate ? "always" : "demand") : "never"}
         >
@@ -260,26 +306,25 @@ export function HomeCharacterScene({
             reducedMotion={reducedMotion}
             compact={compact}
           >
-            <Suspense fallback={null}>
-              {uniqueMembers.map((member, index) => (
-                <HomeCharacter
-                  key={member.userId}
-                  member={member}
-                  position={
-                    layout.positions[index] ??
-                    ([0, 0, 0] as [number, number, number])
-                  }
-                  scale={layout.scale}
-                  expanded={expandedUserId === member.userId}
-                  animate={!reducedMotion}
-                  onToggle={toggleMember}
-                  onLabelTarget={setLabelTarget}
-                  onLoadFailure={() => report("render.model_failed")}
-                />
-              ))}
-            </Suspense>
+            {slots.map(({ member, position, scale, arriving, leaving }) => (
+              <HomeCharacterPresence
+                key={member.userId}
+                member={member}
+                position={position}
+                scale={scale}
+                arriving={arriving}
+                leaving={leaving}
+                expanded={expandedUserId === member.userId}
+                accent={accent}
+                animate={animate}
+                onToggle={toggleMember}
+                onLabelTarget={setLabelTarget}
+                onLoadFailure={() => report("render.model_failed")}
+                onExit={removeExitedCharacter}
+              />
+            ))}
           </HomeWorld>
-          <CameraRig camera={camera} layout={layout} />
+          <CameraRig camera={camera} slots={slots} animate={animate} />
           {import.meta.env.DEV && animate && tabVisible && <HomePerfProbe />}
         </Canvas>
         <div
@@ -290,7 +335,9 @@ export function HomeCharacterScene({
               "radial-gradient(ellipse at center, transparent 47%, #100d1266 100%)",
           }}
         />
-        <HomeCharacterLoading />
+        {uniqueMembers.length > 0 && labelTargets.size === 0 && (
+          <HomeCharacterLoading />
+        )}
         <HomeAmbientAudio theme={theme} />
         {/* The scene supplies the anchors. The labels keep the app's router and store. */}
         {uniqueMembers.map((member, index) => {

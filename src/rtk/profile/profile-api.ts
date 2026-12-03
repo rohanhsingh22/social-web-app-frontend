@@ -41,6 +41,7 @@ export const profileApi = baseApi.injectEndpoints({
     }),
     publicProfile: builder.query<Profile, string>({
       query: (publicUserId) => `/profiles/${publicUserId}`,
+      keepUnusedDataFor: 0,
       transformResponse: (response: unknown) => normalizeProfile(response),
       providesTags: (_result, _error, publicUserId) => [
         { type: "Profile", id: publicUserId },
@@ -94,7 +95,9 @@ export function useMyProfile(enabled: boolean) {
 }
 
 export function usePublicProfile(publicUserId: string, enabled: boolean) {
-  return usePublicProfileQuery(enabled && publicUserId ? publicUserId : skipToken);
+  return usePublicProfileQuery(enabled && publicUserId ? publicUserId : skipToken, {
+    refetchOnMountOrArgChange: true,
+  });
 }
 
 export function useUpdateMyProfile() {

@@ -22,6 +22,9 @@ export function MessagesPage() {
   const selectedConversation = conversations.find(
     ({ id }) => id === conversationId,
   );
+  const conversationUnavailable = Boolean(
+    conversationId && conversationsQuery.currentData && !selectedConversation,
+  );
 
   if (authQuery.isLoading || !isLoggedIn) {
     return (
@@ -75,6 +78,7 @@ export function MessagesPage() {
           ) : (
             <ConversationList
               conversations={conversations}
+              userId={userId}
               activeId={conversationId}
               isLoading={conversationsQuery.isLoading}
             />
@@ -83,7 +87,7 @@ export function MessagesPage() {
 
         {/* Chat thread / empty state */}
         <main className="flex-1 overflow-hidden">
-          {conversationId ? (
+          {conversationId && !conversationUnavailable ? (
             <DmThread
               conversationId={conversationId}
               recipient={selectedConversation?.otherUser.profile}
@@ -91,7 +95,11 @@ export function MessagesPage() {
           ) : (
             <div className="flex h-full min-h-0 items-center justify-center p-6">
               <EmptyState
-                title="Select a conversation"
+                title={
+                  conversationUnavailable
+                    ? "Conversation unavailable"
+                    : "Select a conversation"
+                }
                 message="Choose a conversation from the list to start chatting."
                 className="w-full max-w-sm"
               />

@@ -1,13 +1,8 @@
-import { Ellipsis, Flag, ShieldCheck, UserRound } from "lucide-react";
-import { HirotoliId } from "@/components/common/hirotoli-id";
+import { Ellipsis, Flag, ShieldCheck } from "lucide-react";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { UserProfileMenu } from "@/components/common/user-profile-menu";
 import { ToliBadge } from "@/components/toli/toli-badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { ChannelMessage } from "@/types/domain";
 
@@ -21,18 +16,15 @@ export function ChannelMessageRow({
   own,
   continuation,
   animateEntrance,
-  onProfile,
   onReport,
 }: {
   message: ChannelMessage;
   own: boolean;
   continuation: boolean;
   animateEntrance: boolean;
-  onProfile: (publicUserId: string) => void;
   onReport?: () => void;
 }) {
   const { sender } = message;
-  const { publicUserId } = sender;
   const date = new Date(message.createdAt);
   const time = Number.isNaN(date.getTime()) ? "" : timeFormat.format(date);
 
@@ -44,8 +36,12 @@ export function ChannelMessageRow({
         continuation ? "mt-1" : "mt-4",
       )}
     >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <UserProfileMenu
+        user={sender}
+        publicUserId={sender.publicUserId}
+        toliName={sender.toli?.name}
+        side={own ? "left" : "right"}
+        trigger={
           <button
             type="button"
             className={cn(
@@ -61,58 +57,18 @@ export function ChannelMessageRow({
               <UserAvatar user={sender} size={36} />
             )}
           </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          side={own ? "left" : "right"}
-          sideOffset={6}
-          align="start"
-          className="w-48 p-1 shadow-lg"
-        >
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl bg-surface-muted p-2">
-            <UserAvatar user={sender} size={32} />
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p
-                  className="min-w-0 truncate text-sm leading-[18px] font-semibold text-ink"
-                  title={sender.displayName}
-                >
-                  {sender.displayName}
-                </p>
-                {sender.toli && (
-                  <ToliBadge
-                    name={sender.toli.name}
-                    className="shrink-0 px-1.5 py-0"
-                  />
-                )}
-              </div>
-              <p className="truncate text-[11px] leading-[14px] text-ink-muted">
-                <HirotoliId
-                  publicUserId={sender.publicUserId}
-                  username={sender.username}
-                />
-              </p>
-            </div>
-          </div>
-          {publicUserId && (
-            <DropdownMenuItem
-              className="mt-1 min-h-8 cursor-pointer py-1.5 text-xs pointer-coarse:min-h-11"
-              onSelect={() => onProfile(publicUserId)}
-            >
-              <UserRound className="size-3.5 text-ink-muted" aria-hidden />
-              Visit profile
-            </DropdownMenuItem>
-          )}
-          {onReport && (
-            <DropdownMenuItem
-              className="min-h-8 cursor-pointer py-1.5 text-xs text-danger-ink focus:bg-danger-soft focus:text-danger-ink pointer-coarse:min-h-11"
-              onSelect={onReport}
-            >
-              <Flag className="size-3.5" aria-hidden />
-              Report message
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        }
+      >
+        {onReport && (
+          <DropdownMenuItem
+            className="min-h-8 cursor-pointer py-1.5 text-xs text-danger-ink focus:bg-danger-soft focus:text-danger-ink pointer-coarse:min-h-11"
+            onSelect={onReport}
+          >
+            <Flag className="size-3.5" aria-hidden />
+            Report message
+          </DropdownMenuItem>
+        )}
+      </UserProfileMenu>
       <div
         className={cn(
           "flex min-w-0 max-w-[calc(100%_-_3rem)] flex-col items-start sm:max-w-[79%]",

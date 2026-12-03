@@ -17,7 +17,7 @@ import { ThoughtsSignIn } from "@/features/thoughts/thoughts-sign-in";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { ProfileAvatar } from "@/components/common/user-profile-menu";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { formatThoughtTime } from "@/lib/thought-time";
 import { skipToken } from "@reduxjs/toolkit/query";
@@ -225,7 +225,7 @@ export function ThoughtThread() {
                     key={comment.id}
                     className="flex gap-3 border-b border-line p-4 last:border-b-0 sm:p-5"
                   >
-                    <UserAvatar
+                    <ProfileAvatar
                       user={comment.author}
                       size={36}
                       fallback="initial"

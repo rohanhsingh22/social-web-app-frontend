@@ -191,6 +191,6 @@ export function useMyToliChannelMessages(
     scope ? { ...scope, cursor: cursor ?? null } : skipToken,
     // Same stale-cache reason as useChannelMessages: refetch latest page on
     // mount so returning to the Toli room shows new messages.
-    { refetchOnMountOrArgChange: true },
+    { refetchOnMountOrArgChange: true, pollingInterval: 10_000 },
   );
 }

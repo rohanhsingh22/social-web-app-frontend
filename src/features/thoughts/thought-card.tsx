@@ -11,7 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { HirotoliId } from "@/components/common/hirotoli-id";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { ProfileAvatar } from "@/components/common/user-profile-menu";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -210,14 +210,12 @@ export function ThoughtCard({
       )}
     >
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={openProfile}
-          aria-label={`View ${thought.author.displayName}'s profile`}
-          className="grid size-10 shrink-0 place-items-center rounded-full max-md:size-11 focus-visible:outline-2 focus-visible:outline-brand-ink"
-        >
-          <UserAvatar user={thought.author} size={40} fallback="initial" />
-        </button>
+        <ProfileAvatar
+          user={thought.author}
+          size={40}
+          fallback="initial"
+          triggerClassName="size-10 max-md:size-11"
+        />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2">
             <button

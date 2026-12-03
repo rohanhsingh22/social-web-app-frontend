@@ -5,24 +5,46 @@ import {
   normalizeDmMessagePage,
   normalizeDirectMessage,
 } from "@/lib/normalizers";
-import type { DmConversation, DmMessagePage, DirectMessage } from "@/types/domain";
+import type {
+  DmConversation,
+  DmMessagePage,
+  DmRecipientPresence,
+  DirectMessage,
+} from "@/types/domain";
 
 export const dmApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     dmConversations: builder.query<DmConversation[], string>({
-      query: () => "/dm/conversations",
+      query: () => ({ url: "/dm/conversations", cache: "no-store" }),
       transformResponse: (response: unknown, _meta, userId) =>
         normalizeDmConversations(response, userId),
       providesTags: ["DmConversations"],
     }),
     dmRecipientPresence: builder.query<
-      boolean | null,
+      DmRecipientPresence | null,
       { conversationId: string; userId: string }
     >({
-      query: ({ conversationId }) =>
-        `/dm/conversations/${conversationId}/presence`,
-      transformResponse: (response: { data?: { online?: unknown } }) =>
-        typeof response?.data?.online === "boolean" ? response.data.online : null,
+      query: ({ conversationId }) => ({
+        url: `/dm/conversations/${conversationId}/presence`,
+        cache: "no-store",
+      }),
+      transformResponse: (response: {
+        data?: { online?: unknown; offlineForSeconds?: unknown };
+      }) => {
+        const online = response?.data?.online;
+        if (typeof online !== "boolean") return null;
+        const seconds = response.data?.offlineForSeconds;
+        return {
+          online,
+          offlineForSeconds:
+            !online &&
+            typeof seconds === "number" &&
+            Number.isFinite(seconds) &&
+            seconds >= 0
+              ? seconds
+              : null,
+        };
+      },
       providesTags: ["DmPresence"],
     }),
     dmMessages: builder.query<
@@ -54,7 +76,10 @@ export const {
 } = dmApi;
 
 export function useDmConversations(userId: string | null) {
-  return useDmConversationsQuery(userId ? userId : skipToken);
+  return useDmConversationsQuery(userId ? userId : skipToken, {
+    pollingInterval: 10_000,
+    refetchOnMountOrArgChange: true,
+  });
 }
 
 export function useDmRecipientPresence(

@@ -9,7 +9,7 @@ import {
   useHomeActions,
 } from "@/features/home/use-home-actions";
 import { homeErrorMessage } from "@/features/home/home-errors";
-import { useHomeVoiceContext } from "@/features/home/voice/use-home-voice-context";
+import type { HomeVoiceContextValue } from "@/features/home/voice/use-home-voice-context";
 import type { HomeMember } from "@/types/domain";
 import { cn } from "@/lib/utils";
 
@@ -19,8 +19,7 @@ const warningClass = "bg-[#8e473c] hover:bg-[#a85549]";
 
 // Minimal Home controls (spec #83): mute, speaker, leave — plus owner-only
 // removal. No room ids, servers, or connection internals surface here.
-export function HomeControls() {
-  const voice = useHomeVoiceContext();
+export function HomeControls({ voice }: { voice: HomeVoiceContextValue }) {
   const { home } = useHome();
   const authQuery = useAuthSession();
   const userId = authQuery.data?.user.id;
@@ -42,7 +41,7 @@ export function HomeControls() {
     setActionError(null);
     try {
       await actions.leaveHome(undefined).unwrap();
-      await voice.disconnect();
+      voice.disconnect();
       setLeaveOpen(false);
     } catch (error) {
       setActionError(getHomeErrorCode(error) ?? "UNKNOWN");
@@ -115,9 +114,7 @@ export function HomeControls() {
           size="icon"
           variant="outline"
           className={controlClass}
-          aria-label={
-            voice.isSpeakerEnabled ? "Mute speaker" : "Enable speaker"
-          }
+          aria-label={voice.isSpeakerEnabled ? "Mute speaker" : "Enable speaker"}
           aria-pressed={voice.isSpeakerEnabled}
           onClick={() => voice.toggleSpeaker()}
         >
@@ -203,8 +200,8 @@ export function HomeControls() {
         onOpenChange={setLeaveOpen}
         title="Leave Home?"
         description={
-          isOwner
-            ? "Leaving as the owner ends this Home for everyone."
+          isOwner || peers.length === 1
+            ? "Leaving will close this Home for everyone."
             : "You will leave this Home."
         }
         confirmLabel="Leave"
@@ -220,7 +217,11 @@ export function HomeControls() {
           }
         }}
         title={`Remove ${removeTarget?.displayName ?? "member"}?`}
-        description="They will leave the Home immediately."
+        description={
+          peers.length === 1
+            ? "Removing this member will close the Home for both of you."
+            : "They will leave the Home immediately."
+        }
         confirmLabel="Remove"
         destructive
         confirming={removing}

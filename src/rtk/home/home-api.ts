@@ -55,7 +55,7 @@ export const homeApi = baseApi.injectEndpoints({
       providesTags: ["Home"],
     }),
     homeConnections: builder.query<HomeConnection[], void>({
-      query: () => "/home/connections",
+      query: () => ({ url: "/home/connections", cache: "no-store" }),
       transformResponse: (response: unknown) =>
         normalizeHomeConnections(response),
       providesTags: ["HomeConnections"],
@@ -159,6 +159,24 @@ export const homeApi = baseApi.injectEndpoints({
       transformResponse: (response: unknown) =>
         normalizeLeaveHomeResult(response),
       invalidatesTags: ["Home", "HomeConnections"],
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        const result = await queryFulfilled.catch(() => undefined);
+        const removedUserIds = result?.data.removedUserIds;
+        if (!removedUserIds?.length) return;
+
+        // A closed room already confirms these members are out. Apply that
+        // now while the connections refetch restores their current actions.
+        dispatch(
+          homeApi.util.updateQueryData("homeConnections", undefined, (connections) => {
+            for (const connection of connections) {
+              if (removedUserIds.includes(connection.userId)) {
+                connection.homeState = "AVAILABLE";
+                connection.homeMemberCount = null;
+              }
+            }
+          }),
+        );
+      },
     }),
     removeHomeMember: builder.mutation<LeaveHomeResult, string>({
       query: (userId) => ({
