@@ -27,6 +27,7 @@ type ChannelSocketApi = {
 
 export function useChannelSocket(
   channelId: string | undefined,
+  viewerId: string | undefined,
   handlers: {
     onMessage?: (message: ChannelMessage) => void;
     onPresence?: (payload: ChannelPresencePayload) => void;
@@ -202,7 +203,7 @@ export function useChannelSocket(
         socketRef.current = null;
       }
     };
-  }, []);
+  }, [viewerId]);
 
   useEffect(() => {
     const socket = socketRef.current;

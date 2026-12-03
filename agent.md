@@ -1,6 +1,6 @@
 # agent.md — Social Chat Frontend
 
-This file guides AI coding agents working in this repo. Read it before making changes.
+For current coding-agent instructions, see [AGENTS.md](AGENTS.md). This is a historical reference for the original frontend implementation.
 
 ## 1. Project overview
 

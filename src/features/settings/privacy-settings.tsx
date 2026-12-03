@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { HirotoliId } from "@/components/common/hirotoli-id";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { ProfileAvatar } from "@/components/common/user-profile-menu";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -106,17 +106,15 @@ function BlockedUsersPanel() {
         <ul className="divide-y divide-line px-4 sm:px-5">
           {blocksQuery.data.map((block) => {
             const profile = block.blockedUser.profile;
+            const publicUserId = block.blockedUser.publicUserId ?? profile?.publicUserId;
             return (
               <li
                 className="flex min-w-0 flex-wrap items-center gap-3 py-3"
                 key={block.id}
               >
-                <UserAvatar
-                  user={{
-                    displayName: profile?.displayName ?? "Unknown user",
-                    avatarUrl: profile?.avatarUrl,
-                    profilePicture: profile?.profilePicture,
-                  }}
+                <ProfileAvatar
+                  user={profile ?? { displayName: "Unknown user" }}
+                  publicUserId={publicUserId}
                   size={36}
                 />
                 <div className="min-w-0 flex-1">
@@ -125,9 +123,7 @@ function BlockedUsersPanel() {
                   </p>
                   <HirotoliId
                     className="block truncate text-xs text-ink-muted"
-                    publicUserId={
-                      block.blockedUser.publicUserId ?? profile?.publicUserId
-                    }
+                    publicUserId={publicUserId}
                     username={profile?.username}
                   />
                 </div>

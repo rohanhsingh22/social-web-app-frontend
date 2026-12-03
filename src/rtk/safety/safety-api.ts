@@ -161,7 +161,15 @@ export const safetyApi = baseApi.injectEndpoints({
       transformResponse: (response: unknown) =>
         normalizeBlockedEntry(unwrapData(response).block),
       // Blocking flips connections + search visibility for the pair.
-      invalidatesTags: ["Blocks", "Connections", "UserSearch", "DmConversations"],
+      invalidatesTags: [
+        "Blocks",
+        "Connections",
+        "UserSearch",
+        "DmConversations",
+        "ChannelMessages",
+        "ToliMessages",
+        "Profile",
+      ],
     }),
     unblockUser: builder.mutation<UnblockResult, string>({
       query: (blockedUserId) => ({
@@ -177,7 +185,14 @@ export const safetyApi = baseApi.injectEndpoints({
           removed: result.removed === true,
         };
       },
-      invalidatesTags: ["Blocks", "Connections", "UserSearch"],
+      invalidatesTags: [
+        "Blocks",
+        "Connections",
+        "UserSearch",
+        "ChannelMessages",
+        "ToliMessages",
+        "Profile",
+      ],
     }),
   }),
 });

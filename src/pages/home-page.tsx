@@ -1,4 +1,11 @@
-import { lazy, Suspense } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { Link } from "react-router-dom";
 import { AppShell } from "@/components/layout/app-shell";
 import { HomeConnectionsPanel } from "@/components/home/home-connections-panel";
@@ -56,28 +63,31 @@ function Stage({
   );
 }
 
-function SharedHome({
-  members,
-  worldTheme,
-}: {
-  members: HomeMember[];
-  worldTheme: HomeWorldTheme;
-}) {
-  const { speakingIds, microphones } = useHomeVoiceContext();
+type HomeVoiceActivity = {
+  homeId: string;
+  speakingIds: string[];
+  microphones: ReadonlyMap<string, boolean>;
+};
 
-  return (
-    <>
-      <Stage
-        members={members}
-        speakingIds={speakingIds}
-        microphones={microphones}
-        worldTheme={worldTheme}
-      />
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-3 sm:bottom-6">
-        <HomeControls />
-      </div>
-    </>
+function SharedHomeControls({
+  homeId,
+  onActivity,
+}: {
+  homeId: string;
+  onActivity: Dispatch<SetStateAction<HomeVoiceActivity | null>>;
+}) {
+  const voice = useHomeVoiceContext();
+  const { speakingIds, microphones } = voice;
+  useEffect(() => {
+    onActivity({ homeId, speakingIds, microphones });
+  }, [homeId, speakingIds, microphones, onActivity]);
+  useEffect(
+    () => () =>
+      onActivity((current) => (current?.homeId === homeId ? null : current)),
+    [homeId, onActivity],
   );
+
+  return <HomeControls voice={voice} />;
 }
 
 export default function HomePage() {
@@ -86,24 +96,28 @@ export default function HomePage() {
   const profile = authQuery.data?.profile;
   const userId = authQuery.data?.user.id;
   const homeQuery = useHome();
-  // Shared Home supplies each member's character. Solo Home uses the same
-  // saved selection as Settings, with profile config as a legacy fallback.
+  // Keep the solo selection ready when leaving a shared Home.
   const characterQuery = useMyCharacterQuery(undefined, {
-    skip:
-      !isLoggedIn ||
-      homeQuery.isLoading ||
-      homeQuery.isError ||
-      Boolean(homeQuery.home),
+    skip: !isLoggedIn || homeQuery.isError,
   });
   const selectedCharacter = characterQuery.data?.character;
-  const isHomeLoading = homeQuery.isLoading || characterQuery.isLoading;
+  const home =
+    isLoggedIn &&
+    !homeQuery.isError &&
+    homeQuery.home?.members.some((member) => member.userId !== userId)
+      ? homeQuery.home
+      : null;
+  const isHomeLoading =
+    homeQuery.isLoading || (!home && characterQuery.isLoading);
+  const [activity, setActivity] = useState<HomeVoiceActivity | null>(null);
+  const voice = activity?.homeId === home?.id ? activity : null;
   const worldQuery = useHomeWorldQuery(undefined, { skip: !isLoggedIn });
   const worldTheme = resolveServerTheme(worldQuery.data ?? null);
   const sky = worldTheme.environment.sky;
   const homeDisabled = getHomeErrorCode(homeQuery.error) === "HOME_DISABLED";
 
   const members =
-    homeQuery.home?.members ??
+    home?.members ??
     (userId
       ? [
           {
@@ -145,28 +159,28 @@ export default function HomePage() {
           />
         )}
         <div className="absolute inset-0">
-          {isLoggedIn && homeQuery.home && !homeQuery.isError ? (
-            <HomeVoiceProvider
-              key={homeQuery.home.id}
-              homeId={homeQuery.home.id}
-            >
-              <SharedHome members={members} worldTheme={worldTheme} />
-            </HomeVoiceProvider>
-          ) : (
-            <Stage
-              members={
-                isLoggedIn && !isHomeLoading && !homeQuery.isError
-                  ? members
-                  : noMembers
-              }
-              worldTheme={worldTheme}
-            />
+          <Stage
+            members={
+              isLoggedIn && !isHomeLoading && !homeQuery.isError
+                ? members
+                : noMembers
+            }
+            worldTheme={worldTheme}
+            speakingIds={voice?.speakingIds}
+            microphones={voice?.microphones}
+          />
+          {home && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-3 sm:bottom-6">
+              <HomeVoiceProvider key={home.id} homeId={home.id}>
+                <SharedHomeControls homeId={home.id} onActivity={setActivity} />
+              </HomeVoiceProvider>
+            </div>
           )}
         </div>
         {isLoggedIn && !isHomeLoading && !homeQuery.isError && (
           <HomeConnectionsPanel
             key={userId}
-            hasHome={Boolean(homeQuery.home)}
+            hasHome={Boolean(home)}
           />
         )}
 

@@ -69,6 +69,8 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [messageState, setMessageState] = useState<{
     channelId?: string;
+    viewerId?: string;
+    visibilityKey?: string;
     older: ChannelMessage[];
     live: ChannelMessage[];
     cursor: string | null;
@@ -137,6 +139,9 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     viewerId && memberChannel
       ? { userId: viewerId, channelId: memberChannel.id }
       : null;
+  const socketChannelId = isToliRoute
+    ? membersScope?.channelId
+    : activeChannel?.id;
   const membersQuery = useMyToliMembers(membersScope);
   const totalMembers = membersQuery.isSuccess
     ? membersQuery.currentData?.pages.at(-1)?.totalCount
@@ -149,23 +154,33 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const myToliMessagesQuery = useMyToliChannelMessages(null, membersScope);
 
   const publicMessagesQuery = useChannelMessages(
-    isToliRoute ? undefined : publicActiveChannel?.slug,
+    isToliRoute || authQuery.isLoading ? undefined : publicActiveChannel?.slug,
+    null,
+    viewerId,
   );
   const messagesQuery = isToliRoute ? myToliMessagesQuery : publicMessagesQuery;
+  const visibilityKey = messagesQuery.currentData?.visibilityKey;
   const initialMessages = messagesQuery.currentData?.messages ?? [];
   const initialPageInfo = messagesQuery.currentData?.pageInfo ?? {
     hasMore: false,
     nextCursor: null,
   };
 
-  if (messageState.channelId !== activeChannel?.id) {
+  const scopeChanged =
+    messageState.channelId !== activeChannel?.id ||
+    messageState.viewerId !== viewerId;
+  if (scopeChanged || messageState.visibilityKey !== visibilityKey) {
     setMessageState({
       channelId: activeChannel?.id,
+      viewerId,
+      visibilityKey,
       older: [],
       live: [],
       cursor: initialPageInfo.nextCursor,
       hasPaged: false,
-      formerToliSenders: new Set(),
+      formerToliSenders: scopeChanged
+        ? new Set()
+        : messageState.formerToliSenders,
     });
   } else if (
     !messageState.hasPaged &&
@@ -182,9 +197,11 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     ...initialMessages,
     ...messageState.live,
   ];
-  const visibleMessages = Array.from(
-    new Map(loadedMessages.map((item) => [item.id, item])).values(),
-  ).filter((item) => !messageState.formerToliSenders.has(item.sender.id));
+  const visibleMessages = messagesQuery.isError
+    ? []
+    : Array.from(
+        new Map(loadedMessages.map((item) => [item.id, item])).values(),
+      ).filter((item) => !messageState.formerToliSenders.has(item.sender.id));
   const liveMessageIds = new Set(messageState.live.map((item) => item.id));
   const nextCursor = messageState.cursor;
 
@@ -290,7 +307,8 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     muted,
     sendMessage,
   } = useChannelSocket(
-    isToliRoute ? membersScope?.channelId : activeChannel?.id,
+    authQuery.isLoading ? undefined : socketChannelId,
+    viewerId,
     {
       onMessage: (incoming) => {
         if (initialMessages.some((item) => item.id === incoming.id)) return;
@@ -314,7 +332,12 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
         dispatch(baseApi.util.invalidateTags(["ToliChannel", "ToliMessages"]));
       },
       onReconnect: () => {
-        if (!membersScope) return;
+        if (!membersScope) {
+          if (!publicMessagesQuery.isUninitialized) {
+            void publicMessagesQuery.refetch();
+          }
+          return;
+        }
         const { channelId } = membersScope;
         const previousDepartures = messageState.formerToliSenders;
         setMessageState((current) =>
@@ -389,34 +412,34 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       : await loadOlder({
           slug: activeChannel.slug,
           cursor: nextCursor,
+          viewerId,
         }).unwrap();
 
-    if (result.messages.length > 0) {
-      setMessageState((current) => {
-        if (current.channelId !== activeChannel.id) return current;
-        const known = new Set([
-          ...current.older.map((item) => item.id),
-          ...initialMessages.map((item) => item.id),
-        ]);
-        const fresh = result.messages.filter((item) => !known.has(item.id));
-        return {
-          ...current,
-          older: [...fresh, ...current.older],
-          cursor: result.pageInfo.nextCursor,
-          hasPaged: true,
-        };
-      });
-    } else {
-      setMessageState((current) =>
-        current.channelId !== activeChannel.id
-          ? current
-          : {
-              ...current,
-              cursor: result.pageInfo.nextCursor,
-              hasPaged: true,
-            },
-      );
+    if (result.visibilityKey !== visibilityKey) {
+      return;
     }
+
+    setMessageState((current) => {
+      if (
+        current.channelId !== activeChannel.id ||
+        current.viewerId !== viewerId ||
+        current.visibilityKey !== result.visibilityKey
+      ) {
+        return current;
+      }
+
+      const known = new Set([
+        ...current.older.map((item) => item.id),
+        ...initialMessages.map((item) => item.id),
+      ]);
+      const fresh = result.messages.filter((item) => !known.has(item.id));
+      return {
+        ...current,
+        older: [...fresh, ...current.older],
+        cursor: result.pageInfo.nextCursor,
+        hasPaged: true,
+      };
+    });
   }
 
   if (isToliRoute && !authQuery.isLoading && !isLoggedIn) {
@@ -611,6 +634,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
               {activeChannel &&
               !messagesQuery.isLoading &&
+              !messagesQuery.isError &&
               visibleMessages.length === 0 ? (
                 <EmptyState
                   icon={MessageCircle}
@@ -656,9 +680,6 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                       own={own}
                       continuation={continuation}
                       animateEntrance={liveMessageIds.has(item.id)}
-                      onProfile={(publicUserId) =>
-                        void navigate(`/profile/${publicUserId}`)
-                      }
                       onReport={
                         isLoggedIn && !own
                           ? () =>

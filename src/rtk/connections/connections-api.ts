@@ -79,7 +79,7 @@ export const connectionsApi = baseApi.injectEndpoints({
       }),
       transformResponse: (response: unknown) =>
         normalizeConnection(response),
-      invalidatesTags: ["Connections", "DmConversations"],
+      invalidatesTags: ["Connections", "UserSearch", "DmConversations"],
     }),
   }),
 });

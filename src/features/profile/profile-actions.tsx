@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, Ban, Check, Ellipsis, Flag, X } from "lucide-react";
+import { BadgeCheck, Ban, Check, Ellipsis, Flag, Trash2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +22,7 @@ import {
   useCancelRequestMutation,
   useCreateConnectionRequestMutation,
   useRejectRequestMutation,
+  useRemoveConnectionMutation,
 } from "@/rtk/connections/connections-api";
 import {
   useBlockUserMutation,
@@ -29,6 +30,7 @@ import {
   useUnblockUserMutation,
 } from "@/rtk/safety/safety-api";
 import { useSearchUsersQuery } from "@/rtk/users/users-api";
+import type { SearchUserConnection } from "@/types/domain";
 
 function formatFriendship(iso: string | null | undefined): string | null {
   if (!iso) {
@@ -45,13 +47,85 @@ function formatFriendship(iso: string | null | undefined): string | null {
   return `Friends for ${days} day${days === 1 ? "" : "s"}`;
 }
 
-export function ConnectionWidget({ publicUserId }: { publicUserId: string }) {
+export function ProfileActions({
+  publicUserId,
+  username,
+}: {
+  publicUserId: string;
+  username: string;
+}) {
+  const blocksQuery = useBlocksQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
+  const normalizedPublicUserId = publicUserId.toUpperCase();
+  const blocked = (blocksQuery.data ?? []).some(({ blockedUser }) => {
+    const blockedId =
+      blockedUser.publicUserId ?? blockedUser.profile?.publicUserId;
+    return blockedId
+      ? blockedId.toUpperCase() === normalizedPublicUserId
+      : Boolean(username && blockedUser.profile?.username === username);
+  });
+
   // Like the connections lists, this polls lightly + refetches on mount:
   // the peer's actions (cancel/accept) arrive with no socket push yet.
   const searchQuery = useSearchUsersQuery(publicUserId, {
     pollingInterval: 10_000,
     refetchOnMountOrArgChange: true,
   });
+  const connection =
+    searchQuery.currentData?.users.find((user) =>
+      [user.publicUserId, user.profile.publicUserId].some(
+        (id) => id?.toUpperCase() === normalizedPublicUserId,
+      ),
+    )?.connection ?? null;
+
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      {blocked ? (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink-muted">
+          <Ban className="size-4" aria-hidden /> Blocked
+        </span>
+      ) : blocksQuery.data ? (
+        <ConnectionWidget
+          publicUserId={publicUserId}
+          connection={connection}
+          searchQuery={searchQuery}
+        />
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={PROFILE_ACTION}
+          disabled={!blocksQuery.isError}
+          onClick={() => void blocksQuery.refetch()}
+        >
+          {blocksQuery.isError ? "Retry loading status" : "Loading..."}
+        </Button>
+      )}
+      <ProfileActionsMenu
+        publicUserId={publicUserId}
+        blocked={blocked}
+        blockActionsDisabled={!blocksQuery.data || blocksQuery.isError}
+        connectionId={
+          blocksQuery.data && !blocked && connection?.status === "accepted"
+            ? connection.id
+            : undefined
+        }
+      />
+    </div>
+  );
+}
+
+function ConnectionWidget({
+  publicUserId,
+  connection,
+  searchQuery,
+}: {
+  publicUserId: string;
+  connection: SearchUserConnection | null;
+  searchQuery: ReturnType<typeof useSearchUsersQuery>;
+}) {
   const [createRequest, createState] = useCreateConnectionRequestMutation();
   const [acceptRequest, acceptState] = useAcceptRequestMutation();
   const [rejectRequest, rejectState] = useRejectRequestMutation();
@@ -64,12 +138,6 @@ export function ConnectionWidget({ publicUserId }: { publicUserId: string }) {
     Boolean(sessionPublicId) &&
     publicUserId.toUpperCase() === sessionPublicId!.toUpperCase();
 
-  const connection =
-    searchQuery.currentData?.users.find((user) =>
-      [user.publicUserId, user.profile.publicUserId].some(
-        (id) => id?.toUpperCase() === publicUserId.toUpperCase(),
-      ),
-    )?.connection ?? null;
   const busy =
     createState.isLoading ||
     acceptState.isLoading ||
@@ -253,27 +321,33 @@ export function ConnectionWidget({ publicUserId }: { publicUserId: string }) {
   );
 }
 
-export function ProfileSafetyMenu({
+function ProfileActionsMenu({
   publicUserId,
-  username,
+  blocked,
+  blockActionsDisabled,
+  connectionId,
 }: {
   publicUserId: string;
-  username: string;
+  blocked: boolean;
+  blockActionsDisabled: boolean;
+  connectionId?: string;
 }) {
-  const blocksQuery = useBlocksQuery();
   const [blockUser, blockState] = useBlockUserMutation();
   const [unblockUser, unblockState] = useUnblockUserMutation();
+  const [removeConnection, removeState] = useRemoveConnectionMutation();
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  const [connectionToRemove, setConnectionToRemove] = useState<string | null>(
+    null,
+  );
   const [error, setError] = useState("");
-  const blocked = (blocksQuery.data ?? []).some(({ blockedUser }) => {
-    const blockedId =
-      blockedUser.publicUserId ?? blockedUser.profile?.publicUserId;
-    return blockedId
-      ? blockedId.toUpperCase() === publicUserId.toUpperCase()
-      : Boolean(username && blockedUser.profile?.username === username);
-  });
-  const busy = blockState.isLoading || unblockState.isLoading;
+  const busy =
+    blockState.isLoading || unblockState.isLoading || removeState.isLoading;
+
+  async function handleRemove(id: string) {
+    const result = await removeConnection(id);
+    if ("data" in result) setConnectionToRemove(null);
+  }
 
   async function setBlocked(next: boolean) {
     setError("");
@@ -310,13 +384,23 @@ export function ProfileSafetyMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {connectionId && (
+            <DropdownMenuItem
+              onSelect={() => {
+                removeState.reset();
+                setConnectionToRemove(connectionId);
+              }}
+            >
+              <Trash2 className="size-4" aria-hidden /> Remove connection
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onSelect={() => setReportTarget({ targetUserId: publicUserId })}
           >
             <Flag className="size-4" aria-hidden /> Report user
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={blocksQuery.isLoading || blocksQuery.isError}
+            disabled={blockActionsDisabled}
             onSelect={() =>
               blocked ? void setBlocked(false) : setConfirmBlock(true)
             }
@@ -339,6 +423,30 @@ export function ProfileSafetyMenu({
         title="Report this user"
         onClose={() => setReportTarget(null)}
       />
+      {connectionToRemove && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !removeState.isLoading) setConnectionToRemove(null);
+          }}
+          title="Remove connection?"
+          description={
+            <>
+              This will remove this connection and your direct message
+              conversation.
+              {removeState.isError && (
+                <span role="alert" className="mt-2 block text-danger-ink">
+                  Couldn’t remove this connection. Try again.
+                </span>
+              )}
+            </>
+          }
+          confirmLabel="Remove"
+          destructive
+          confirming={removeState.isLoading}
+          onConfirm={() => void handleRemove(connectionToRemove)}
+        />
+      )}
       {confirmBlock && (
         <ConfirmDialog
           open

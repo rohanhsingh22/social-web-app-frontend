@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatPresence } from "@/lib/format-presence";
 import { ChevronDown, LogIn, Plus, Shield, Users } from "lucide-react";
 import { PersonRow } from "@/components/common/person-row";
 import { Button } from "@/components/ui/button";
@@ -221,7 +222,7 @@ function ConnectionRow({
   const canAct = online && !inMyHome && (
     inOtherHome ? !hasHome : connection.canReceiveHomeInvites !== false
   );
-  const presence = online ? "Online" : "Offline";
+  const presence = formatPresence(online, connection.offlineForSeconds);
   const homeStatus = inMyHome
     ? "In your Home"
     : inOtherHome
@@ -239,6 +240,7 @@ function ConnectionRow({
   return (
     <PersonRow
       user={{ displayName: connection.displayName }}
+      publicUserId={connection.publicUserId}
       avatarSize={24}
       avatarFallback="initial"
       className="h-full min-w-0 gap-1.5 text-xs leading-tight [--ink:#f5eee6]"

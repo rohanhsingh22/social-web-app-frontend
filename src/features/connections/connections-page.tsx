@@ -260,6 +260,10 @@ function ConnectionsTab() {
   );
 }
 
+function connectionProfilePath(publicUserId: string) {
+  return `/profile/${encodeURIComponent(publicUserId)}`;
+}
+
 function ConnectionPerson({
   user,
   children,
@@ -270,6 +274,7 @@ function ConnectionPerson({
   error?: string;
 }) {
   const profile = user.profile;
+  const publicUserId = user.publicUserId ?? profile?.publicUserId;
   return (
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -277,12 +282,13 @@ function ConnectionPerson({
           user={profile ?? { displayName: "Unknown user" }}
           avatarSize={40}
           avatarFallback="initial"
+          publicUserId={publicUserId}
           className="min-w-0 flex-1 basis-36 text-sm"
           toliName={profile?.toli?.name}
           secondaryClassName="text-xs"
           secondary={
             <HirotoliId
-              publicUserId={user.publicUserId ?? profile?.publicUserId}
+              publicUserId={publicUserId}
               username={profile?.username}
             />
           }
@@ -302,7 +308,7 @@ function ConnectionRow({ connection }: { connection: Connection }) {
   const [remove, state] = useRemoveConnectionMutation();
   const [confirming, setConfirming] = useState(false);
   const { otherUser } = connection;
-  const profileId = otherUser.publicUserId ?? otherUser.profile?.publicUserId;
+  const publicUserId = otherUser.publicUserId ?? otherUser.profile?.publicUserId;
   const name = otherUser.profile?.displayName ?? "Unknown user";
 
   async function handleRemove() {
@@ -332,9 +338,9 @@ function ConnectionRow({ connection }: { connection: Connection }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {profileId && (
+          {publicUserId && (
             <DropdownMenuItem asChild>
-              <Link to={`/profile/${encodeURIComponent(profileId)}`}>
+              <Link to={connectionProfilePath(publicUserId)}>
                 <UserRound className="size-4" aria-hidden /> View profile
               </Link>
             </DropdownMenuItem>
@@ -493,7 +499,7 @@ function FindSomeone() {
           ) : user ? (
             <ul>
               <ConnectionPerson
-                user={{ ...user, publicUserId: user.publicUserId ?? user.id }}
+                user={user}
                 error={
                   connectState.isError
                     ? "status" in connectState.error && connectState.error.status === 429

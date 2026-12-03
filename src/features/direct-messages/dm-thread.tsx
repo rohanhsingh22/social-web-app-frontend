@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SendHorizonal, AlertCircle, Flag, LogIn } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { ProfileAvatar } from "@/components/common/user-profile-menu";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import {
   ReportDialog,
@@ -15,6 +15,7 @@ import {
 } from "@/features/direct-messages/api";
 import { useMarkNotificationsReadMutation } from "@/features/notifications/api";
 import { useDmSocket } from "@/features/direct-messages/use-dm-socket";
+import { formatPresence } from "@/lib/format-presence";
 import { type DmErrorPayload } from "@/lib/realtime";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,9 +36,10 @@ export function DmThread({
 
   const messagesQuery = useDmMessages(conversationId, userId);
   const presenceQuery = useDmRecipientPresence(conversationId, userId);
-  const recipientOnline = presenceQuery.isError
-    ? null
-    : presenceQuery.currentData;
+  const presence = presenceQuery.isError ? null : presenceQuery.currentData;
+  const presenceLabel = presence
+    ? formatPresence(presence.online, presence.offlineForSeconds)
+    : null;
   const [loadOlder, loadOlderResult] = useLazyDmMessagesQuery();
   const [markConversationRead] = useMarkNotificationsReadMutation();
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
@@ -332,7 +334,7 @@ export function DmThread({
         >
           ←
         </button>
-        <UserAvatar
+        <ProfileAvatar
           user={
             otherProfile ?? {
               displayName: otherUserName,
@@ -348,9 +350,9 @@ export function DmThread({
               <ToliBadge name={otherProfile.toli.name} />
             ) : null}
           </h2>
-          {typeof recipientOnline === "boolean" && (
+          {presenceLabel && (
             <p className="text-xs text-ink-subtle">
-              {recipientOnline ? "Online" : "Offline"}
+              {presenceLabel}
             </p>
           )}
         </div>
@@ -531,7 +533,7 @@ function DmMessageRow({
       ].join(" ")}
     >
       {!isOwn && senderProfile ? (
-        <UserAvatar user={senderProfile} size={32} />
+        <ProfileAvatar user={senderProfile} size={32} />
       ) : !isOwn ? (
         <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-muted">
           ?

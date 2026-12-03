@@ -495,6 +495,7 @@ export function normalizeChannelMessagePage(value: unknown): ChannelMessagePage 
   return {
     messages,
     pageInfo: normalizePageInfo(record),
+    visibilityKey: asOptionalString(record.visibilityKey),
   };
 }
 
@@ -672,6 +673,7 @@ function normalizeDmProfile(value: unknown): DmConversationMember["profile"] {
 
   return {
     userId: asString(record.userId ?? record.user_id, ""),
+    publicUserId: asOptionalString(record.publicUserId ?? record.public_user_id),
     username: asString(record.username, "unknown"),
     displayName: asString(record.displayName ?? record.display_name, "Unknown user"),
     avatarUrl: asOptionalString(record.avatarUrl ?? record.avatar_url) ?? null,
@@ -711,6 +713,7 @@ function normalizeDirectMessageSender(
     id: asString(record.id ?? record.userId ?? record.user_id, ""),
     profile: profile
       ? {
+          publicUserId: asOptionalString(profile.publicUserId ?? profile.public_user_id),
           username: asString(profile.username, "unknown"),
           displayName: asString(
             profile.displayName ?? profile.display_name,
@@ -757,12 +760,14 @@ export function normalizeDmConversation(
     .filter((m) => m.userId);
 
   const otherMember = memberList.find((m) => !m.isSelf) ?? memberList[0];
+  const recipientOnline = record.recipientOnline ?? record.recipient_online;
 
   return {
     id: asString(record.id, ""),
     type: "direct",
     createdAt: asString(record.createdAt ?? record.created_at, ""),
     updatedAt: asString(record.updatedAt ?? record.updated_at, ""),
+    recipientOnline: typeof recipientOnline === "boolean" ? recipientOnline : null,
     otherUser: otherMember
       ? { userId: otherMember.userId, profile: otherMember.profile }
       : { userId: "", profile: normalizeDmProfile({}) },
@@ -922,6 +927,8 @@ export function normalizeHomeConnection(value: unknown): HomeConnection {
   const record = isRecord(payload) ? payload : {};
   const memberCount =
     record.homeMemberCount ?? record.home_member_count ?? null;
+  const presence = normalizeHomePresence(record.presence);
+  const offlineForSeconds = record.offlineForSeconds ?? record.offline_for_seconds;
 
   return {
     userId: asString(record.userId ?? record.user_id, ""),
@@ -935,7 +942,14 @@ export function normalizeHomeConnection(value: unknown): HomeConnection {
       record.characterConfig ?? record.character_config,
     ),
     character: normalizeHomeMemberCharacter(record.character),
-    presence: normalizeHomePresence(record.presence),
+    presence,
+    offlineForSeconds:
+      presence === "offline" &&
+      typeof offlineForSeconds === "number" &&
+      Number.isFinite(offlineForSeconds) &&
+      offlineForSeconds >= 0
+        ? offlineForSeconds
+        : null,
     homeState: normalizeHomeConnectionState(
       record.homeState ?? record.home_state,
     ),
