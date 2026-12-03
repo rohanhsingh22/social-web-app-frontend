@@ -18,6 +18,9 @@ import {
 } from "@/components/safety/report-dialog";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuthSession } from "@/features/auth/api";
+import { useInviteToHomeMutation, useRequestHomeJoinMutation } from "@/features/home/api";
+import { homeErrorMessage } from "@/features/home/home-errors";
+import { getHomeErrorCode } from "@/features/home/use-home-actions";
 import {
   useChannel,
   useChannelMessages,
@@ -49,7 +52,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ChannelMessage } from "@/types/domain";
+import type { ChannelHomeStatus, ChannelMessage } from "@/types/domain";
 
 import { ChannelMessageRow } from "./channel-message-row";
 import "./chat-shell.css";
@@ -67,6 +70,50 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const [message, setMessage] = useState("");
   const [isChannelListOpen, setIsChannelListOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [inviteToHome, { isLoading: inviting }] = useInviteToHomeMutation();
+  const [requestHomeJoin, { isLoading: requestingJoin }] = useRequestHomeJoinMutation();
+  const invitePending = inviting || requestingJoin;
+  const [inviteFeedback, setInviteFeedback] = useState<{
+    channelId: string;
+    fromRoster: boolean;
+    error: boolean;
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!inviteFeedback) return;
+    const timer = window.setTimeout(() => setInviteFeedback(null), inviteFeedback.error ? 8_000 : 5_000);
+    return () => window.clearTimeout(timer);
+  }, [inviteFeedback]);
+
+  async function sendHomeOffer(
+    action: NonNullable<ChannelHomeStatus["homeAction"]>,
+    targetId: string,
+    channelId: string,
+    channelMessageId?: string,
+  ) {
+    if (invitePending) return;
+    setInviteFeedback(null);
+    const context = { channelId, fromRoster: !channelMessageId };
+    try {
+      if (action === "join") {
+        await requestHomeJoin({ targetMemberId: targetId, channelId, channelMessageId }).unwrap();
+      } else {
+        await inviteToHome({ inviteeId: targetId, channelId, channelMessageId }).unwrap();
+      }
+      setInviteFeedback({
+        ...context,
+        message: action === "join" ? "Join request sent." : "Home invite sent.",
+        error: false,
+      });
+    } catch (error) {
+      setInviteFeedback({
+        ...context,
+        message: homeErrorMessage(getHomeErrorCode(error)),
+        error: true,
+      });
+    }
+  }
   const [messageState, setMessageState] = useState<{
     channelId?: string;
     viewerId?: string;
@@ -151,6 +198,18 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     totalMembers == null
       ? membersTitle
       : `${membersTitle} (${totalMembers.toLocaleString()})`;
+  const roster = membersScope && (
+    <ToliMembersList
+      query={membersQuery}
+      onHomeAction={(action, publicUserId) => void sendHomeOffer(action, publicUserId, membersScope.channelId)}
+      invitePending={invitePending}
+      feedback={
+        inviteFeedback?.fromRoster && inviteFeedback.channelId === membersScope.channelId
+          ? inviteFeedback
+          : null
+      }
+    />
+  );
   const myToliMessagesQuery = useMyToliChannelMessages(null, membersScope);
 
   const publicMessagesQuery = useChannelMessages(
@@ -457,16 +516,28 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     <AppShell fixedViewport>
       <div
         className={cn(
-          "channel-chat grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden",
-          (!isToliRoute || membersScope) &&
-            "xl:grid-cols-[minmax(0,1fr)_17.5rem]",
+          "chat-background grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden",
+          membersScope && "xl:grid-cols-[17.5rem_minmax(0,1fr)]",
+          !isToliRoute && "xl:grid-cols-[minmax(0,1fr)_17.5rem]",
         )}
       >
+        {membersScope && (
+          <aside
+            aria-label={membersTitle}
+            className="channel-chat-roster chat-scrollbar hidden min-h-0 overflow-y-auto border-r xl:block"
+          >
+            <div className="channel-chat-header sticky top-0 z-10 flex h-[4.5rem] items-center gap-2.5 border-b px-4">
+              <Users className="size-4 text-ink-subtle" aria-hidden />
+              <h2 className="text-sm font-bold text-ink">{membersHeading}</h2>
+            </div>
+            <div className="p-2">{roster}</div>
+          </aside>
+        )}
         <section className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
           <header
             className={cn(
               CHAT_GUTTER,
-              "channel-chat-header z-10 h-16 border-b sm:h-[4.5rem]",
+              "channel-chat-header relative z-10 h-16 border-b sm:h-[4.5rem]",
             )}
           >
             <div className={cn(CHAT_COLUMN, "flex h-full items-center gap-3")}>
@@ -531,7 +602,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                     </Button>
                   </SheetTrigger>
                   <SheetContent
-                    side="right"
+                    side="left"
                     aria-describedby={undefined}
                     className="w-[min(19rem,88vw)] gap-0 p-0"
                   >
@@ -539,12 +610,24 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                       <SheetTitle>{membersHeading}</SheetTitle>
                     </SheetHeader>
                     <div className="chat-scrollbar min-h-0 flex-1 overflow-y-auto p-2">
-                      <ToliMembersList query={membersQuery} />
+                      {roster}
                     </div>
                   </SheetContent>
                 </Sheet>
               )}
             </div>
+            {inviteFeedback && !inviteFeedback.fromRoster &&
+              inviteFeedback.channelId === activeChannel?.id && (
+                <p
+                  role={inviteFeedback.error ? "alert" : "status"}
+                  className={cn(
+                    "absolute right-3 top-full mt-2 max-w-[calc(100%-1.5rem)] rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-sm",
+                    inviteFeedback.error ? "text-danger-ink" : "text-ink",
+                  )}
+                >
+                  {inviteFeedback.message}
+                </p>
+              )}
           </header>
 
           <div
@@ -662,6 +745,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                     GROUP_WINDOW_MS,
                 );
                 const own = viewerId === item.sender.id;
+                const inviteeId = item.sender.publicUserId;
 
                 return (
                   <Fragment key={item.id}>
@@ -680,6 +764,12 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                       own={own}
                       continuation={continuation}
                       animateEntrance={liveMessageIds.has(item.id)}
+                      invitePending={invitePending}
+                      onHomeAction={
+                        isLoggedIn && !own && inviteeId
+                          ? (action) => void sendHomeOffer(action, inviteeId, item.channelId, item.id)
+                          : undefined
+                      }
                       onReport={
                         isLoggedIn && !own
                           ? () =>
@@ -778,20 +868,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
           </footer>
         </section>
 
-        {membersScope ? (
-          <aside
-            aria-label={membersTitle}
-            className="channel-chat-roster chat-scrollbar hidden min-h-0 overflow-y-auto border-l xl:block"
-          >
-            <div className="channel-chat-header sticky top-0 z-10 flex h-[4.5rem] items-center gap-2.5 border-b px-4">
-              <Users className="size-4 text-ink-subtle" aria-hidden />
-              <h2 className="text-sm font-bold text-ink">{membersHeading}</h2>
-            </div>
-            <div className="p-2">
-              <ToliMembersList query={membersQuery} />
-            </div>
-          </aside>
-        ) : !isToliRoute ? (
+        {!isToliRoute ? (
           <aside
             aria-label="Channel information"
             className="channel-chat-roster chat-scrollbar hidden min-h-0 overflow-y-auto border-l xl:block"

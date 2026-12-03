@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import type { AvatarUser } from "@/components/common/user-avatar";
+import type { AvatarFallbackStyle, AvatarUser } from "@/components/common/user-avatar";
 import { ProfileAvatar } from "@/components/common/user-profile-menu";
 import { ToliBadge } from "@/components/toli/toli-badge";
 
 type PersonRowProps = {
   user: AvatarUser;
   avatarSize?: number;
-  avatarFallback?: "showcase" | "initial";
+  avatarFallback?: AvatarFallbackStyle;
   publicUserId?: string | null;
   rowLink?: {
     to: string;
@@ -77,7 +77,9 @@ export function PersonRow({
       )}
 
       {trailing ? (
-        <div className="flex shrink-0 items-center gap-2">{trailing}</div>
+        <div className={cn("flex shrink-0 items-center gap-2", rowLink && "relative z-[1]")}>
+          {trailing}
+        </div>
       ) : null}
     </div>
   );

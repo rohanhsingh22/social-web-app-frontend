@@ -1,15 +1,17 @@
 import { useId, useRef } from "react";
 import { AudioLines, ChevronDown, Crown, Mic, MicOff } from "lucide-react";
+import { UserAvatar } from "@/components/common/user-avatar";
 import type { HomeMember } from "@/types/domain";
 import { cn } from "@/lib/utils";
 import { HomeIdentityActions } from "./home-identity-card";
+import { homePanelClass, homePanelDisclosureClass, homePanelHeaderClass } from "./home-panel-styles";
 
 export function HomeCharacterLabel({
   member,
   speaking = false,
   microphoneEnabled,
   expanded,
-  align,
+  anchored = false,
   onToggle,
   onCollapse,
 }: {
@@ -17,7 +19,7 @@ export function HomeCharacterLabel({
   speaking?: boolean;
   microphoneEnabled?: boolean;
   expanded: boolean;
-  align?: "left" | "center" | "right";
+  anchored?: boolean;
   onToggle: (userId: string) => void;
   onCollapse: (userId: string) => void;
 }) {
@@ -56,7 +58,13 @@ export function HomeCharacterLabel({
 
   return (
     <div
-      className={cn("relative text-[#f5eee6]", align && "w-max max-w-24 sm:max-w-36")}
+      className={cn(
+        homePanelClass,
+        anchored && "w-28 sm:w-36",
+        // Keep the expanded panel clear of the controls near the bottom of Home.
+        anchored && expanded && "-translate-y-1/2",
+        isSpeaking && "border-[#ffc37a]",
+      )}
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
@@ -74,22 +82,26 @@ export function HomeCharacterLabel({
         aria-label={label}
         title={label}
         className={cn(
-          "flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-xl border border-[#f0c68f]/25 bg-linear-to-r from-[#62452e] via-[#423129] to-[#2c2529] px-2 text-left text-xs! font-semibold! shadow-[0_10px_28px_#100b1670] hover:brightness-110 focus-visible:-outline-offset-2! focus-visible:outline-[#ffc37a]!",
-          expanded && (align ? "rounded-t-none" : "rounded-b-none"),
-          isSpeaking && "border-[#ffc37a] text-[#ffcf98]",
+          homePanelHeaderClass,
+          homePanelDisclosureClass,
+          "gap-1.5 px-2 tracking-normal hover:brightness-110",
+          isSpeaking && "text-[#ffcf98]",
           offline && "text-[#c8bcb4]",
         )}
       >
-        <span className="min-w-0 flex-1 py-1.5 leading-tight wrap-anywhere">
+        <span aria-hidden className="shrink-0">
+          <UserAvatar user={member} size={16} fallback="icon" />
+        </span>
+        <span className="flex min-w-0 flex-1 items-center gap-1 leading-tight">
           {owner && (
-            <Crown className="mr-1 inline size-3 align-[-2px] text-[#ffd09b]" aria-hidden />
+            <Crown className="size-3 shrink-0 text-[#ffd09b]" aria-hidden />
           )}
-          {member.displayName}
+          <span className="truncate">{member.displayName}</span>
           {voiceStatus && (
             <span
               title={voiceStatus}
               className={cn(
-                "ml-1 inline-block align-[-2px]",
+                "shrink-0",
                 isSpeaking ? "text-[#b5e2ba]" : "text-[#ffd09b]",
                 microphoneEnabled === false && "text-[#ffb0a0]",
               )}
@@ -117,13 +129,8 @@ export function HomeCharacterLabel({
         ref={detailsRef}
         hidden={!expanded}
         className={cn(
-          "border border-[#f0c68f]/25 bg-[#201d20]/95 shadow-[0_10px_28px_#100b1670] backdrop-blur-md",
-          align
-            ? "absolute bottom-full max-h-48 w-36 overflow-y-auto overscroll-contain rounded-xl sm:w-40"
-            : "rounded-b-xl border-t-0",
-          align === "left" && "left-0 rounded-bl-none",
-          align === "center" && "left-1/2 -translate-x-1/2",
-          align === "right" && "right-0 rounded-br-none",
+          "border-t border-[#f0c68f]/20",
+          anchored && "max-h-24 overflow-y-auto overscroll-contain sm:max-h-36",
         )}
       >
         <HomeIdentityActions

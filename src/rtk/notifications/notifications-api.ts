@@ -38,7 +38,7 @@ export const notificationsApi = baseApi.injectEndpoints({
         url: `/notifications/${id}/read`,
         method: "POST",
       }),
-      invalidatesTags: ["Notifications"],
+      invalidatesTags: ["Notifications", "DmConversations"],
     }),
     markNotificationsRead: builder.mutation<
       { ok: boolean },
@@ -51,7 +51,7 @@ export const notificationsApi = baseApi.injectEndpoints({
           ? { conversationId: input.conversationId }
           : {},
       }),
-      invalidatesTags: ["Notifications"],
+      invalidatesTags: ["Notifications", "DmConversations"],
     }),
   }),
 });

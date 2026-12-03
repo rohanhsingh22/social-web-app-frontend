@@ -9,11 +9,32 @@ vi.mock("@/features/direct-messages/api", () => ({
   useDmRecipientPresence: vi.fn(),
 }));
 vi.mock("@/components/common/person-row", () => ({
-  PersonRow: ({ secondary }: { secondary: ReactNode }) =>
-    createElement("div", null, secondary),
+  PersonRow: ({ secondary, trailing }: { secondary: ReactNode; trailing: ReactNode }) =>
+    createElement("div", null, secondary, trailing),
 }));
 
 describe("ConversationList presence", () => {
+  it("shows an unread count in place of presence and omits message previews", () => {
+    vi.mocked(useDmRecipientPresence).mockReturnValue({
+      currentData: { online: true, offlineForSeconds: null },
+      isError: false,
+    } as ReturnType<typeof useDmRecipientPresence>);
+    const conversation = normalizeDmConversation({
+      id: "conversation",
+      unreadCount: 3,
+      latestMessage: { body: "Private message preview" },
+    }, "viewer");
+
+    const html = renderToStaticMarkup(createElement(ConversationList, {
+      conversations: [conversation],
+      userId: "viewer",
+      isLoading: false,
+    }));
+
+    expect(html).toContain(">3<span");
+    expect(html).toContain("unread messages");
+    expect(html).not.toMatch(/Online|Private message preview/);
+  });
   it.each([
     { listOnline: undefined, liveOnline: true, active: false, label: "Online" },
     { listOnline: false, liveOnline: true, active: false, label: "Online" },

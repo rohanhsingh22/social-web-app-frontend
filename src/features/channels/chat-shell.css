@@ -1,4 +1,4 @@
-.channel-chat {
+.chat-background {
   --chat-base: #f7f8fb;
   --chat-indigo: #eef0f8;
   --chat-lavender: #f3f0f7;
@@ -17,7 +17,7 @@
     var(--chat-base);
 }
 
-.dark .channel-chat {
+.dark .chat-background {
   --chat-base: #141826;
   --chat-indigo: #191e31;
   --chat-lavender: #1c1b2b;

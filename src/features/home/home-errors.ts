@@ -3,11 +3,12 @@
 // and the invitation/join-request overlays (Phase 13/14).
 const HOME_ERROR_COPY: Record<string, string> = {
   HOME_FULL: "This Home is full — it holds 4 people max.",
-  HOME_INVITES_DISABLED: "This connection has turned off Home invitations.",
+  HOME_INVITES_DISABLED: "This person has turned off Home invitations.",
+  CHANNEL_INVITE_NOT_ALLOWED: "Home actions are unavailable for this person in this channel.",
   ALREADY_IN_HOME: "You're already in a Home.",
   TARGET_ALREADY_IN_HOME: "They're already in a Home.",
   USER_ALREADY_IN_ANOTHER_HOME: "They're in another Home right now.",
-  TARGET_OFFLINE: "They went offline. Try again when they're back.",
+  TARGET_OFFLINE: "They're offline. Try again when they're back.",
   TARGET_HAS_NO_HOME: "Their Home is gone. Try again later.",
   INVITATION_EXPIRED: "That invitation expired.",
   INVITATION_ALREADY_RESPONDED: "That invitation was already answered.",

@@ -4,13 +4,6 @@ import { ChevronDown, LogIn, Plus, Shield, Users } from "lucide-react";
 import { PersonRow } from "@/components/common/person-row";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useHomePrivacyQuery, useUpdateHomePrivacyMutation } from "@/features/home/api";
 import { homeErrorMessage } from "@/features/home/home-errors";
 import { useHomeConnectionList } from "@/features/home/use-home";
@@ -19,9 +12,14 @@ import {
   useHomeActions,
 } from "@/features/home/use-home-actions";
 import type { HomeConnection, HomePrivacy } from "@/types/domain";
+import { homePanelClass, homePanelDisclosureClass, homePanelHeaderClass } from "./home-panel-styles";
+
+const disclosureSummaryClass =
+  "block text-[11px] leading-tight font-normal tracking-normal text-[#ded3cc]";
 
 export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
-  const { connections, isLoading, isError, refetch } = useHomeConnectionList();
+  const { data, connections, isLoading, isError, refetch } = useHomeConnectionList();
+  const onlineCount = connections.filter((connection) => connection.presence === "online").length;
   const { inviteToHome, requestJoin } = useHomeActions();
   const [expanded, setExpanded] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -59,21 +57,28 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
   return (
     <aside
       aria-labelledby="home-connections-title"
-      className="absolute left-4 top-4 z-10 w-44 max-w-[calc(100%_-_2rem)] overflow-hidden rounded-xl border border-[#f0c68f]/25 bg-[#201d20]/95 text-[#f5eee6] shadow-[0_10px_28px_#100b1670] backdrop-blur-md sm:left-7 sm:top-6 sm:w-[12.5rem]"
+      className={`absolute left-4 top-4 z-10 w-44 max-w-[calc(100%_-_2rem)] sm:left-7 sm:top-6 sm:w-[12.5rem] ${homePanelClass}`}
     >
       <h2
         id="home-connections-title"
-        className="bg-linear-to-r from-[#62452e] via-[#423129] to-[#2c2529]"
+        className={homePanelHeaderClass}
       >
         <button
           type="button"
           aria-expanded={expanded}
           aria-controls="home-connections-list"
-          className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 text-left text-[13px]! font-semibold! tracking-wide hover:bg-white/5 focus-visible:-outline-offset-2"
+          className={`${homePanelDisclosureClass} py-1.5`}
           onClick={() => setExpanded((current) => !current)}
         >
           <Users className="size-4 shrink-0 text-[#ffd09b]" aria-hidden />
-          Connections
+          <span className="min-w-0 flex-1">
+            <span className="block">Connections</span>
+            {data && (
+              <span className={disclosureSummaryClass}>
+                {connections.length} total · {onlineCount} online
+              </span>
+            )}
+          </span>
           <ChevronDown
             className={`ml-auto size-3.5 text-[#ffd09b] motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
             aria-hidden
@@ -130,7 +135,7 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
           </ul>
         )}
       </div>
-      <HomePrivacyMenu />
+      <HomePrivacySection />
       {feedback && (
         <p
           role={feedback.error ? "alert" : "status"}
@@ -143,7 +148,8 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
   );
 }
 
-function HomePrivacyMenu() {
+function HomePrivacySection() {
+  const [expanded, setExpanded] = useState(false);
   const { data, isError, refetch } = useHomePrivacyQuery();
   const [update, { isLoading }] = useUpdateHomePrivacyMutation();
   const [failed, setFailed] = useState(false);
@@ -158,48 +164,87 @@ function HomePrivacyMenu() {
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <div className="border-t border-[#f0c68f]/20">
+      <h3>
         <button
           type="button"
-          className="flex min-h-11 w-full items-center gap-2 border-t border-[#f0c68f]/15 px-3 text-left text-xs! font-semibold! text-[#ffd09b] hover:bg-white/5 focus-visible:-outline-offset-2"
+          aria-expanded={expanded}
+          aria-controls="home-privacy-options"
+          className={`${homePanelDisclosureClass} py-1.5`}
+          onClick={() => setExpanded((current) => !current)}
         >
-          <Shield className="size-3.5" aria-hidden /> Privacy
+          <Shield className="size-4 shrink-0 text-[#ffd09b]" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block">Home privacy</span>
+            {data && (
+              <span className={disclosureSummaryClass}>
+                {data.hideHomeOnline ? "Status hidden" : "Status visible"}
+                {" · "}
+                <span className="whitespace-nowrap">
+                  {data.allowHomeInvites ? "Invites on" : "Invites off"}
+                </span>
+              </span>
+            )}
+          </span>
+          <ChevronDown
+            className={`ml-auto size-3.5 text-[#ffd09b] motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
+            aria-hidden
+          />
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
-        <DropdownMenuLabel>Home privacy</DropdownMenuLabel>
-        {isError && !data ? (
-          <Button variant="ghost" size="sm" onClick={() => void refetch()}>
-            Reload privacy options
-          </Button>
-        ) : (
-          <>
-            <DropdownMenuCheckboxItem
-              checked={data?.hideHomeOnline ?? false}
-              disabled={!data || isLoading}
-              onSelect={(event) => event.preventDefault()}
-              onCheckedChange={(hideHomeOnline) => void changePrivacy({ hideHomeOnline })}
-            >
-              Hide my online status
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem
-              checked={data?.allowHomeInvites === false}
-              disabled={!data || isLoading}
-              onSelect={(event) => event.preventDefault()}
-              onCheckedChange={(blocked) => void changePrivacy({ allowHomeInvites: !blocked })}
-            >
-              Block Home invitations
-            </DropdownMenuCheckboxItem>
-          </>
+      </h3>
+      <div id="home-privacy-options" hidden={!expanded} className="border-t border-[#f0c68f]/20">
+        {data ? (
+          <fieldset
+            aria-label="Home privacy options"
+            disabled={isLoading}
+            className="min-w-0 divide-y divide-[#f0c68f]/10"
+          >
+            <PrivacyOption
+              label="Hide online status"
+              checked={data.hideHomeOnline}
+              onChange={(hideHomeOnline) => void changePrivacy({ hideHomeOnline })}
+            />
+            <PrivacyOption
+              label="Block Home invites"
+              checked={!data.allowHomeInvites}
+              onChange={(blocked) => void changePrivacy({ allowHomeInvites: !blocked })}
+            />
+          </fieldset>
+        ) : isError ? (
+          <div className="px-3 py-2 text-xs text-[#ded3cc]" role="alert">
+            <p>Couldn't load privacy settings.</p>
+            <Button variant="link" size="sm" className="px-0 text-[#ffc37a]" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : expanded && (
+          <p role="status" className="px-3 py-2 text-xs text-[#ded3cc]">Loading privacy settings…</p>
         )}
         {failed && (
-          <p role="alert" className="px-2 py-1.5 text-xs text-danger-ink">
-            Couldn’t save your change. Try again.
+          <p role="alert" className="border-t border-[#f0c68f]/10 px-3 py-1.5 text-xs text-[#ffb0a0]">
+            Couldn't save your change. Try again.
           </p>
         )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </div>
+    </div>
+  );
+}
+
+function PrivacyOption({ label, checked, onChange }: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 px-3 text-xs text-[#f5eee6] hover:bg-white/5 has-disabled:cursor-wait pointer-coarse:min-h-11">
+      {label}
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.currentTarget.checked)}
+        className="size-4 shrink-0 cursor-pointer accent-[#ffc37a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffc37a] disabled:cursor-wait"
+      />
+    </label>
   );
 }
 
@@ -239,10 +284,10 @@ function ConnectionRow({
 
   return (
     <PersonRow
-      user={{ displayName: connection.displayName }}
+      user={connection}
       publicUserId={connection.publicUserId}
       avatarSize={24}
-      avatarFallback="initial"
+      avatarFallback="icon"
       className="h-full min-w-0 gap-1.5 text-xs leading-tight [--ink:#f5eee6]"
       secondaryClassName="mt-0.5 text-[10px] leading-tight text-[#ded3cc] sm:text-[11px]"
       secondary={
@@ -273,9 +318,13 @@ function ConnectionRow({
             aria-busy={busy}
             disabled={actionPending}
             onClick={onAction}
-            className="size-8 min-h-8 min-w-8 rounded-md border border-[#ffc37a]/20 bg-[#ffc37a]/8 text-[#ffd09b] shadow-none hover:bg-[#ffc37a]/18 hover:text-[#ffe2bc] focus-visible:outline-[#ffc37a]"
+            className={`rounded-md border border-[#ffc37a]/20 bg-[#ffc37a]/8 text-[#ffd09b] shadow-none hover:bg-[#ffc37a]/18 hover:text-[#ffe2bc] focus-visible:outline-[#ffc37a] ${
+              inOtherHome
+                ? "size-8 min-h-8 min-w-8"
+                : "size-7 min-h-7 min-w-7 enabled:cursor-pointer pointer-coarse:size-8 pointer-coarse:min-h-8 pointer-coarse:min-w-8"
+            }`}
           >
-            <ActionIcon className="size-4" aria-hidden />
+            <ActionIcon className={inOtherHome ? "size-4" : "size-3.5"} aria-hidden />
           </Button>
         ) : null
       }

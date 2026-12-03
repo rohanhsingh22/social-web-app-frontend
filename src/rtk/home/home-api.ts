@@ -21,10 +21,14 @@ import type {
 
 export type InviteToHomeInput = {
   inviteeId: string;
+  channelId?: string;
+  channelMessageId?: string;
 };
 
 export type RequestHomeJoinInput = {
   targetMemberId: string;
+  channelId?: string;
+  channelMessageId?: string;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

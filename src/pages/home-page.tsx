@@ -124,6 +124,8 @@ export default function HomePage() {
             userId,
             publicUserId: profile?.publicUserId ?? null,
             displayName: profile?.displayName ?? "You",
+            avatarUrl: profile?.avatarUrl,
+            profilePicture: profile?.profilePicture,
             role: "OWNER" as const,
             presence: "online" as const,
             isSelf: true,

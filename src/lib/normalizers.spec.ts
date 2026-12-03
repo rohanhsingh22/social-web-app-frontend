@@ -237,6 +237,7 @@ describe("normalizeHomeState", () => {
               userId: "owner-1",
               publicUserId: "HT-OWNER001",
               displayName: "Owner",
+              profilePicture: { type: "toli", toliAvatarKey: "flux_01" },
               role: "OWNER",
               presence: "online",
               characterConfig: { gender: "female" },
@@ -257,6 +258,7 @@ describe("normalizeHomeState", () => {
     expect(state?.members[0]).toEqual(
       expect.objectContaining({
         userId: "owner-1",
+        profilePicture: { type: "toli", avatarUrl: null, toliAvatarKey: "flux_01" },
         role: "OWNER",
         presence: "online",
         characterConfig: expect.objectContaining({ gender: "female" }),
@@ -386,6 +388,13 @@ describe("normalizeHomeVoiceToken", () => {
 });
 
 describe("normalizeHomeConnection", () => {
+  it("distinguishes an older response from an explicitly unavailable avatar", () => {
+    expect(normalizeHomeConnection({ userId: "u1" }).profilePicture).toBeUndefined();
+    const hiddenPicture = { type: "provider", avatarUrl: null, toliAvatarKey: null };
+    expect(normalizeHomeConnection({ userId: "u1", profilePicture: hiddenPicture }).profilePicture)
+      .toEqual(hiddenPicture);
+  });
+
   it("defaults unknown states to AVAILABLE", () => {
     expect(normalizeHomeConnection({ userId: "u1" }).homeState).toBe(
       "AVAILABLE",

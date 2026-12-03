@@ -74,7 +74,7 @@ function ConversationRow({
   onSelect?: () => void;
 }) {
   const profile = conversation.otherUser.profile;
-  const latest = conversation.latestMessage;
+  const { unreadCount } = conversation;
   const presenceQuery = useDmRecipientPresence(conversation.id, userId);
   const presence = presenceQuery.isError ? null : presenceQuery.currentData;
   const presenceLabel = presence
@@ -93,32 +93,26 @@ function ConversationRow({
       avatarSize={40}
       toliName={profile.toli?.name ?? null}
       secondary={
-        <>
-          {presenceLabel && (
-            <>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "mr-1 inline-block size-1.5 rounded-full align-middle",
-                  presence?.online ? "bg-emerald-500" : "bg-ink-subtle",
-                )}
-              />
-              {presenceLabel}
-              <span aria-hidden="true"> · </span>
-            </>
-          )}
-          {latest ? latest.body : "No messages yet"}
-        </>
+        unreadCount === 0 && presenceLabel && (
+          <>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "mr-1 inline-block size-1.5 rounded-full align-middle",
+                presence?.online ? "bg-success" : "bg-ink-subtle",
+              )}
+            />
+            {presenceLabel}
+          </>
+        )
       }
       secondaryClassName="text-xs"
       trailing={
-        latest ? (
-          <time className="text-xs text-ink-subtle">
-            {new Intl.DateTimeFormat("en", {
-              hour: "numeric",
-              minute: "2-digit",
-            }).format(new Date(latest.createdAt))}
-          </time>
+        unreadCount > 0 ? (
+          <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-brand-ink">
+            {unreadCount}
+            <span className="sr-only"> unread {unreadCount === 1 ? "message" : "messages"}</span>
+          </span>
         ) : undefined
       }
       className={cn(

@@ -51,6 +51,12 @@ export type ChannelMessage = {
   status: "active" | "deleted" | "hidden" | "flagged";
 };
 
+export type ChannelHomeStatus = {
+  online: boolean | null;
+  homeMemberCount: number | null;
+  homeAction: "invite" | "join" | null;
+};
+
 export type PageInfo = {
   hasMore: boolean;
   nextCursor: string | null;
@@ -87,6 +93,7 @@ export type DmConversation = {
   createdAt: string;
   updatedAt: string;
   recipientOnline: boolean | null;
+  unreadCount: number;
   otherUser: {
     userId: string;
     profile: DmConversationMember["profile"];
@@ -356,6 +363,8 @@ export type HomeMember = {
   userId: string;
   publicUserId: string | null;
   displayName: string;
+  avatarUrl?: string | null;
+  profilePicture?: ProfilePicture;
   role: HomeMemberRole;
   presence: HomePresence;
   // Server-authoritative identity signals for the character identity card
@@ -385,6 +394,8 @@ export type HomeConnection = {
   userId: string;
   publicUserId: string | null;
   displayName: string;
+  avatarUrl?: string;
+  profilePicture?: ProfilePicture;
   characterConfig: CharacterConfig | null;
   character?: HomeMemberCharacter | null;
   presence: HomePresence;
@@ -412,6 +423,7 @@ export type HomeInvitation = {
   id: string;
   homeId: string;
   inviterId: string;
+  inviterName?: string;
   inviteeId: string;
   status: HomeInvitationStatus;
   expiresAt: string;
@@ -428,6 +440,7 @@ export type HomeJoinRequest = {
   id: string;
   homeId: string;
   requesterId: string;
+  requesterName?: string;
   targetMemberId: string;
   status: HomeJoinRequestStatus;
   expiresAt: string;

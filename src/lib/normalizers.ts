@@ -1,6 +1,7 @@
 import type {
   AuthSession,
   Channel,
+  ChannelHomeStatus,
   ChannelMessage,
   ChannelMessagePage,
   CharacterConfig,
@@ -464,6 +465,17 @@ export function normalizeChannelMessages(value: unknown): ChannelMessage[] {
   return pickArray(value, ["messages", "data", "items"]).map(normalizeChannelMessage);
 }
 
+export function normalizeChannelHomeStatus(value: unknown): ChannelHomeStatus {
+  const record = isRecord(value) ? value : {};
+  const { online, homeMemberCount, homeAction } = record;
+  return {
+    online: typeof online === "boolean" ? online : null,
+    homeMemberCount: typeof homeMemberCount === "number" &&
+      Number.isSafeInteger(homeMemberCount) && homeMemberCount > 0 ? homeMemberCount : null,
+    homeAction: online === true && (homeAction === "invite" || homeAction === "join") ? homeAction : null,
+  };
+}
+
 export function normalizePageInfo(value: unknown): PageInfo {
   const record = isRecord(value) ? value : {};
 
@@ -768,6 +780,7 @@ export function normalizeDmConversation(
     createdAt: asString(record.createdAt ?? record.created_at, ""),
     updatedAt: asString(record.updatedAt ?? record.updated_at, ""),
     recipientOnline: typeof recipientOnline === "boolean" ? recipientOnline : null,
+    unreadCount: Math.max(0, Math.floor(asNumber(record.unreadCount ?? record.unread_count, 0))),
     otherUser: otherMember
       ? { userId: otherMember.userId, profile: otherMember.profile }
       : { userId: "", profile: normalizeDmProfile({}) },
@@ -874,6 +887,8 @@ export function normalizeHomeMember(value: unknown): HomeMember {
       record.displayName ?? record.display_name,
       "Someone",
     ),
+    avatarUrl: asOptionalString(record.avatarUrl ?? record.avatar_url) ?? null,
+    profilePicture: normalizeProfilePicture(record),
     role: normalizeHomeRole(record.role),
     // Server-authoritative identity signals (spec §22) — carried through
     // when present so the identity card never degrades to "Add Connection"
@@ -929,6 +944,8 @@ export function normalizeHomeConnection(value: unknown): HomeConnection {
     record.homeMemberCount ?? record.home_member_count ?? null;
   const presence = normalizeHomePresence(record.presence);
   const offlineForSeconds = record.offlineForSeconds ?? record.offline_for_seconds;
+  const avatarUrl = asOptionalString(record.avatarUrl ?? record.avatar_url);
+  const profilePicture = record.profilePicture ?? record.profile_picture;
 
   return {
     userId: asString(record.userId ?? record.user_id, ""),
@@ -938,6 +955,9 @@ export function normalizeHomeConnection(value: unknown): HomeConnection {
       record.displayName ?? record.display_name,
       "Someone",
     ),
+    avatarUrl,
+    profilePicture:
+      isRecord(profilePicture) || avatarUrl ? normalizeProfilePicture(record) : undefined,
     characterConfig: normalizeHomeCharacterConfig(
       record.characterConfig ?? record.character_config,
     ),
@@ -989,11 +1009,14 @@ export function normalizeHomeInvitation(value: unknown): HomeInvitation {
   const payload = pickRecord(value, ["data"]);
   const root = isRecord(payload) ? payload : {};
   const record = isRecord(root.invitation) ? root.invitation : root;
+  const inviter = isRecord(record.inviter) ? record.inviter : {};
+  const profile = isRecord(inviter.profile) ? inviter.profile : {};
 
   return {
     id: asString(record.id, ""),
     homeId: asString(record.homeId ?? record.home_id, ""),
     inviterId: asString(record.inviterId ?? record.inviter_id, ""),
+    inviterName: asOptionalString(profile.displayName),
     inviteeId: asString(record.inviteeId ?? record.invitee_id, ""),
     status: normalizeHomeInvitationStatus(record.status),
     expiresAt: normalizeDateString(record.expiresAt ?? record.expires_at),
@@ -1018,11 +1041,14 @@ export function normalizeHomeJoinRequest(value: unknown): HomeJoinRequest {
   const root = isRecord(payload) ? payload : {};
   const raw = root.joinRequest ?? root.join_request;
   const record = isRecord(raw) ? raw : root;
+  const requester = isRecord(record.requester) ? record.requester : {};
+  const profile = isRecord(requester.profile) ? requester.profile : {};
 
   return {
     id: asString(record.id, ""),
     homeId: asString(record.homeId ?? record.home_id, ""),
     requesterId: asString(record.requesterId ?? record.requester_id, ""),
+    requesterName: asOptionalString(profile.displayName),
     targetMemberId: asString(
       record.targetMemberId ?? record.target_member_id,
       "",

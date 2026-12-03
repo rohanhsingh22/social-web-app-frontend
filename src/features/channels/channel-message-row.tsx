@@ -1,27 +1,74 @@
-import { Ellipsis, Flag, ShieldCheck } from "lucide-react";
+import { Ellipsis, Flag, Plus, ShieldCheck } from "lucide-react";
+import { skipToken } from "@reduxjs/toolkit/query";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { UserProfileMenu } from "@/components/common/user-profile-menu";
 import { ToliBadge } from "@/components/toli/toli-badge";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
+import { useAuthSession } from "@/features/auth/api";
 import { cn } from "@/lib/utils";
-import type { ChannelMessage } from "@/types/domain";
+import { useChannelMessageSenderPresenceQuery } from "@/rtk/channels/channels-api";
+import type { ChannelHomeStatus, ChannelMessage } from "@/types/domain";
+
+type HomeAction = NonNullable<ChannelHomeStatus["homeAction"]>;
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
 });
 
+function MessageHomeActions({
+  messageId,
+  pending,
+  onHomeAction,
+}: {
+  messageId: string;
+  pending?: boolean;
+  onHomeAction: (action: HomeAction) => void;
+}) {
+  const viewerId = useAuthSession().data?.user.id;
+  const { currentData, isError } = useChannelMessageSenderPresenceQuery(
+    viewerId ? { messageId, viewerId } : skipToken,
+    { pollingInterval: 5_000 },
+  );
+  if (!currentData || isError) return null;
+  const { homeAction, homeMemberCount } = currentData;
+
+  return (
+    <>
+      {homeMemberCount !== null && (
+        <DropdownMenuLabel className="text-xs font-normal text-ink-muted">
+          {homeMemberCount} in Home
+        </DropdownMenuLabel>
+      )}
+      {homeAction && (
+        <DropdownMenuItem
+          className="mt-1 min-h-8 cursor-pointer py-1.5 text-xs pointer-coarse:min-h-11"
+          disabled={pending}
+          onSelect={() => onHomeAction(homeAction)}
+        >
+          <Plus className="size-3.5 text-ink-muted" aria-hidden />
+          {homeAction === "join" ? "Ask to join Home" : "Invite to Home"}
+        </DropdownMenuItem>
+      )}
+    </>
+  );
+}
+
 export function ChannelMessageRow({
   message,
   own,
   continuation,
   animateEntrance,
+  onHomeAction,
+  invitePending,
   onReport,
 }: {
   message: ChannelMessage;
   own: boolean;
   continuation: boolean;
   animateEntrance: boolean;
+  onHomeAction?: (action: HomeAction) => void;
+  invitePending?: boolean;
   onReport?: () => void;
 }) {
   const { sender } = message;
@@ -41,6 +88,15 @@ export function ChannelMessageRow({
         publicUserId={sender.publicUserId}
         toliName={sender.toli?.name}
         side={own ? "left" : "right"}
+        beforeProfile={
+          onHomeAction && (
+            <MessageHomeActions
+              messageId={message.id}
+              pending={invitePending}
+              onHomeAction={onHomeAction}
+            />
+          )
+        }
         trigger={
           <button
             type="button"

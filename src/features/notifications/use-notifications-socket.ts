@@ -51,7 +51,7 @@ export function useNotificationsSocket(enabled: boolean) {
       socket.io.on("reconnect", refreshConnectionViews);
 
       socket.on("notification:new", () => {
-        dispatchRef.current(baseApi.util.invalidateTags(["Notifications"]));
+        dispatchRef.current(baseApi.util.invalidateTags(["Notifications", "DmConversations"]));
       });
 
       socket.io.on("reconnect_attempt", () => {

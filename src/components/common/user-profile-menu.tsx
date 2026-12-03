@@ -2,7 +2,11 @@ import type { ReactElement, ReactNode, Ref } from "react";
 import { UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { HirotoliId } from "@/components/common/hirotoli-id";
-import { UserAvatar, type AvatarUser } from "@/components/common/user-avatar";
+import {
+  UserAvatar,
+  type AvatarFallbackStyle,
+  type AvatarUser,
+} from "@/components/common/user-avatar";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import {
   DropdownMenu,
@@ -21,6 +25,8 @@ export function UserProfileMenu({
   align = "start",
   sideOffset = 6,
   profilePath = publicUserId ? `/profile/${encodeURIComponent(publicUserId)}` : undefined,
+  beforeProfile,
+  avatarFallback,
   children,
 }: {
   user: AvatarUser;
@@ -31,6 +37,8 @@ export function UserProfileMenu({
   align?: "start" | "end";
   sideOffset?: number;
   profilePath?: string;
+  beforeProfile?: ReactNode;
+  avatarFallback?: AvatarFallbackStyle;
   children?: ReactNode;
 }) {
   return (
@@ -43,7 +51,7 @@ export function UserProfileMenu({
         className="w-48 p-1 shadow-lg"
       >
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl bg-surface-muted p-2">
-          <UserAvatar user={user} size={32} />
+          <UserAvatar user={user} size={32} fallback={avatarFallback} />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <p
@@ -61,6 +69,7 @@ export function UserProfileMenu({
             </p>
           </div>
         </div>
+        {beforeProfile}
         {profilePath && (
           <DropdownMenuItem
             asChild
@@ -92,7 +101,7 @@ export function ProfileAvatar({
   publicUserId?: string | null;
   toliName?: string | null;
   size?: number;
-  fallback?: "showcase" | "initial";
+  fallback?: AvatarFallbackStyle;
   triggerClassName?: string;
   triggerRef?: Ref<HTMLButtonElement>;
   children?: ReactNode;
@@ -107,6 +116,7 @@ export function ProfileAvatar({
       user={user}
       publicUserId={publicUserId ?? undefined}
       toliName={toliName}
+      avatarFallback={fallback === "icon" ? fallback : undefined}
       trigger={
         <button
           ref={triggerRef}

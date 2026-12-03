@@ -2,6 +2,7 @@ import { skipToken } from "@reduxjs/toolkit/query";
 import { baseApi } from "@/rtk/base-api";
 import {
   normalizeChannel,
+  normalizeChannelHomeStatus,
   normalizeChannelMessagePage,
   normalizeProfile,
   normalizeToli,
@@ -10,6 +11,7 @@ import {
 } from "@/lib/normalizers";
 import type {
   Channel,
+  ChannelHomeStatus,
   ChannelMessagePage,
   Profile,
   Toli,
@@ -20,8 +22,10 @@ export type SelectToliInput = {
   toliId: string | null;
 };
 
+type ToliMember = UserSummary & ChannelHomeStatus & { isSelf: boolean };
+
 type ToliMemberPage = {
-  members: UserSummary[];
+  members: ToliMember[];
   nextCursor: string | null;
   totalCount: number | null;
 };
@@ -139,7 +143,14 @@ export const toliApi = baseApi.injectEndpoints({
         }
         return {
           members: Array.isArray(page.members)
-            ? page.members.map(normalizeUser)
+            ? page.members.map((member: unknown) => {
+                const record = member && typeof member === "object" ? member : {};
+                return {
+                  ...normalizeUser(member),
+                  ...normalizeChannelHomeStatus(member),
+                  isSelf: "isSelf" in record && record.isSelf === true,
+                };
+              })
             : [],
           nextCursor:
             typeof page.nextCursor === "string" ? page.nextCursor : null,
@@ -180,7 +191,10 @@ export function useMyToliChannel(enabled: boolean) {
 }
 
 export function useMyToliMembers(scope: ToliMembersScope | null) {
-  return useMyToliMembersInfiniteQuery(scope ?? skipToken);
+  return useMyToliMembersInfiniteQuery(scope ?? skipToken, {
+    pollingInterval: 15_000,
+    refetchOnMountOrArgChange: true,
+  });
 }
 
 export function useMyToliChannelMessages(

@@ -26,7 +26,7 @@ export function HomeJoinRequestDialog({
 }) {
   const navigate = useNavigate();
   const actions = useHomeActions();
-  const { data: connections = [] } = useHomeConnections(true);
+  const { data: connections = [] } = useHomeConnections(!joinRequest.requesterName);
   const [secondsLeft, setSecondsLeft] = useState(() =>
     remainingSeconds(joinRequest.expiresAt),
   );
@@ -34,6 +34,7 @@ export function HomeJoinRequestDialog({
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
 
   const requesterName =
+    joinRequest.requesterName ??
     connections.find((c) => c.userId === joinRequest.requesterId)
       ?.displayName ?? "Someone";
 

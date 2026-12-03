@@ -1,12 +1,20 @@
+import { Plus } from "lucide-react";
 import { PersonRow } from "@/components/common/person-row";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ChannelHomeStatus } from "@/types/domain";
 import type { useMyToliMembers } from "./api";
 
 export function ToliMembersList({
   query,
+  onHomeAction,
+  invitePending,
+  feedback,
 }: {
   query: ReturnType<typeof useMyToliMembers>;
+  onHomeAction: (action: NonNullable<ChannelHomeStatus["homeAction"]>, publicUserId: string) => void;
+  invitePending: boolean;
+  feedback: { message: string; error: boolean } | null;
 }) {
   const members = Array.from(
     new Map(
@@ -63,21 +71,61 @@ export function ToliMembersList({
 
   return (
     <>
+      {feedback && (
+        <p role={feedback.error ? "alert" : "status"} className="px-2.5 py-2 text-xs text-ink-muted">
+          {feedback.message}
+        </p>
+      )}
       <ul aria-label="Toli members" className="space-y-0.5">
-        {members.map((member) => (
-          <li key={member.id}>
-            <PersonRow
-              user={member}
-              publicUserId={member.publicUserId}
-              rowLink={{
-                to: `/profile/${encodeURIComponent(member.publicUserId ?? member.id)}`,
-              }}
-              avatarSize={36}
-              avatarFallback="initial"
-              className="rounded-lg px-2.5 py-2 text-sm hover:bg-surface-hover"
-            />
-          </li>
-        ))}
+        {members.map((member) => {
+          const action = member.isSelf || query.isError ? null : member.homeAction;
+          const actionLabel = action === "join" ? "Ask to join Home" : "Invite to Home";
+          return (
+            <li key={member.id}>
+              <PersonRow
+                user={member}
+                publicUserId={member.publicUserId}
+                rowLink={{
+                  to: `/profile/${encodeURIComponent(member.publicUserId ?? member.id)}`,
+                }}
+                avatarSize={36}
+                avatarFallback="initial"
+                secondary={
+                  member.online !== null && (
+                    <>
+                      <span
+                        aria-hidden
+                        className={`mr-1.5 inline-block size-1.5 rounded-full align-middle ${member.online ? "bg-success" : "bg-ink-subtle"}`}
+                      />
+                      {member.online ? "Online" : "Offline"}
+                      {member.homeMemberCount !== null && ` · ${member.homeMemberCount} in Home`}
+                    </>
+                  )
+                }
+                secondaryClassName="text-xs"
+                trailing={
+                  action && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="size-8 pointer-coarse:size-11"
+                      disabled={invitePending}
+                      aria-label={action === "join"
+                        ? `Ask to join ${member.displayName}'s Home`
+                        : `Invite ${member.displayName} to Home`}
+                      title={actionLabel}
+                      onClick={() => onHomeAction(action, member.id)}
+                    >
+                      <Plus className="size-4" aria-hidden />
+                    </Button>
+                  )
+                }
+                className="rounded-lg px-2.5 py-2 text-sm hover:bg-surface-hover"
+              />
+            </li>
+          );
+        })}
       </ul>
       {(query.hasNextPage || query.isError) && (
         <div className="px-2.5 py-3">
