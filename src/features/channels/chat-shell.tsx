@@ -2,15 +2,13 @@ import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   Info,
+  LogIn,
   Menu,
+  MessageCircle,
   SendHorizonal,
-  ShieldCheck,
-  Wifi,
+  Users,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { LogIn } from "lucide-react";
-import { HirotoliId } from "@/components/common/hirotoli-id";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { LockedPanel } from "@/components/common/locked-panel";
 import { EmptyState } from "@/components/common/empty-state";
@@ -18,12 +16,6 @@ import {
   ReportDialog,
   type ReportTarget,
 } from "@/components/safety/report-dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuthSession } from "@/features/auth/api";
 import {
@@ -35,21 +27,41 @@ import {
 import {
   useMyToliChannel,
   useMyToliChannelMessages,
+  useMyToliMembers,
   useLazyMyToliChannelMessagesQuery,
 } from "@/features/toli/api";
+import { ToliMembersList } from "@/features/toli/toli-members-list";
 import { useChannelSocket } from "@/features/channels/use-channel-socket";
+import { useDispatch } from "react-redux";
+import type { AppDispatch } from "@/store/store";
+import { baseApi } from "@/rtk/base-api";
 import { ChannelList } from "@/features/channels/channel-list";
 import { ChannelGlyph } from "@/features/channels/channel-glyph";
 import { channelColor } from "@/lib/channel-colors";
+import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ChannelMessage } from "@/types/domain";
 
-const CHAT_COLUMN = "mx-auto w-full max-w-3xl";
-const CHAT_GUTTER = "chat-scrollbar px-4 lg:[scrollbar-gutter:stable]";
+import { ChannelMessageRow } from "./channel-message-row";
+import "./chat-shell.css";
+
+const CHAT_COLUMN = "mx-auto w-full max-w-[52rem]";
+const CHAT_GUTTER = "px-3 sm:px-6";
+const GROUP_WINDOW_MS = 5 * 60 * 1000;
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
 
 export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const [message, setMessage] = useState("");
@@ -61,7 +73,14 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     live: ChannelMessage[];
     cursor: string | null;
     hasPaged: boolean;
-  }>({ older: [], live: [], cursor: null, hasPaged: false });
+    formerToliSenders: Set<string>;
+  }>({
+    older: [],
+    live: [],
+    cursor: null,
+    hasPaged: false,
+    formerToliSenders: new Set(),
+  });
   const [sendState, setSendState] = useState<{
     status: "idle" | "sending" | "error";
     code?: string;
@@ -73,15 +92,16 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const hasAutoScrolledRef = useRef(false);
 
   const navigate = useNavigate();
+  const dispatch = useDispatch<AppDispatch>();
   const authQuery = useAuthSession();
   const channelsQuery = useChannels();
   const channelQuery = useChannel(initialSlug);
 
   const channels = channelsQuery.data ?? [];
-  const publicActiveChannel =
-    initialSlug
-      ? channelQuery.data ?? channels.find((channel) => channel.slug === initialSlug)
-      : channels.find((channel) => channel.isDefault) ?? channels[0];
+  const publicActiveChannel = initialSlug
+    ? (channelQuery.data ??
+      channels.find((channel) => channel.slug === initialSlug))
+    : (channels.find((channel) => channel.isDefault) ?? channels[0]);
 
   // Toli rooms are private membership rooms resolved through their own
   // endpoints; they never appear in the public channel queries above.
@@ -93,27 +113,50 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const hasToli = Boolean(myToli ?? authQuery.data?.profile?.toliId);
   const isToliRoute = initialSlug?.startsWith("toli-") ?? false;
   const myToliChannelQuery = useMyToliChannel(isLoggedIn && hasToli);
-  const myToliMessagesQuery = useMyToliChannelMessages(
-    null,
-    isToliRoute &&
-      myToliChannelQuery.isSuccess &&
-      Boolean(myToliChannelQuery.data),
-  );
 
+  const ownToliChannel = myToliChannelQuery.data;
   const activeChannel = isToliRoute
-    ? (myToliChannelQuery.data ?? undefined)
+    ? ownToliChannel?.slug === initialSlug
+      ? (ownToliChannel ?? undefined)
+      : undefined
     : publicActiveChannel;
   const toliSlugMismatch =
     isToliRoute &&
     Boolean(myToliChannelQuery.data) &&
     myToliChannelQuery.data?.slug !== initialSlug;
+  const viewerId = authQuery.data?.user.id;
+  const myToliId = myToli?.id ?? authQuery.data?.profile?.toliId;
+  const memberChannel =
+    isToliRoute &&
+    activeChannel?.slug === initialSlug &&
+    activeChannel?.toli &&
+    activeChannel.toli.id === myToliId
+      ? activeChannel
+      : null;
+  const membersScope =
+    viewerId && memberChannel
+      ? { userId: viewerId, channelId: memberChannel.id }
+      : null;
+  const membersQuery = useMyToliMembers(membersScope);
+  const totalMembers = membersQuery.isSuccess
+    ? membersQuery.currentData?.pages.at(-1)?.totalCount
+    : null;
+  const membersTitle = `${memberChannel?.toli?.name ?? "Toli"} members`;
+  const membersHeading =
+    totalMembers == null
+      ? membersTitle
+      : `${membersTitle} (${totalMembers.toLocaleString()})`;
+  const myToliMessagesQuery = useMyToliChannelMessages(null, membersScope);
 
   const publicMessagesQuery = useChannelMessages(
     isToliRoute ? undefined : publicActiveChannel?.slug,
   );
   const messagesQuery = isToliRoute ? myToliMessagesQuery : publicMessagesQuery;
-  const initialMessages = messagesQuery.data?.messages ?? [];
-  const initialPageInfo = messagesQuery.data?.pageInfo ?? { hasMore: false, nextCursor: null };
+  const initialMessages = messagesQuery.currentData?.messages ?? [];
+  const initialPageInfo = messagesQuery.currentData?.pageInfo ?? {
+    hasMore: false,
+    nextCursor: null,
+  };
 
   if (messageState.channelId !== activeChannel?.id) {
     setMessageState({
@@ -122,6 +165,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       live: [],
       cursor: initialPageInfo.nextCursor,
       hasPaged: false,
+      formerToliSenders: new Set(),
     });
   } else if (
     !messageState.hasPaged &&
@@ -133,11 +177,15 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     });
   }
 
-  const visibleMessages = [
+  const loadedMessages = [
     ...messageState.older,
     ...initialMessages,
     ...messageState.live,
   ];
+  const visibleMessages = Array.from(
+    new Map(loadedMessages.map((item) => [item.id, item])).values(),
+  ).filter((item) => !messageState.formerToliSenders.has(item.sender.id));
+  const liveMessageIds = new Set(messageState.live.map((item) => item.id));
   const nextCursor = messageState.cursor;
 
   const [loadOlder, loadOlderResult] = useLazyChannelMessagesQuery();
@@ -146,7 +194,8 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const loadingOlder =
     loadOlderResult.isFetching || loadToliOlderResult.isFetching;
 
-  const isValidMessage = message.trim().length > 0 && message.trim().length <= 500;
+  const isValidMessage =
+    message.trim().length > 0 && message.length <= CHAT_MESSAGE_MAX_LENGTH;
   const hasApiError = isToliRoute
     ? myToliChannelQuery.isError || myToliMessagesQuery.isError
     : channelsQuery.isError ||
@@ -228,23 +277,72 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
   useEffect(() => {
     if (messageState.live.length > 0 && isPinnedToBottomRef.current) {
-      scrollToBottom("smooth");
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      scrollToBottom(reduceMotion.matches ? "auto" : "smooth");
     }
   }, [messageState.live]);
 
-  const { status, online, error: socketError, banned, muted, sendMessage } =
-    useChannelSocket(toliSlugMismatch ? undefined : activeChannel?.id, {
-      onMessage: useCallback((incoming: ChannelMessage) => {
+  const {
+    status,
+    online,
+    error: socketError,
+    banned,
+    muted,
+    sendMessage,
+  } = useChannelSocket(
+    isToliRoute ? membersScope?.channelId : activeChannel?.id,
+    {
+      onMessage: (incoming) => {
+        if (initialMessages.some((item) => item.id === incoming.id)) return;
         setMessageState((current) =>
+          current.channelId !== incoming.channelId ||
+          current.older.some((item) => item.id === incoming.id) ||
           current.live.some((item) => item.id === incoming.id)
             ? current
             : { ...current, live: [...current.live, incoming] },
         );
-      }, []),
-    });
+      },
+      onToliMembership: ({ channelId, userId, member }) => {
+        if (membersScope?.channelId !== channelId) return;
+        setMessageState((current) => {
+          if (current.channelId !== channelId) return current;
+          const formerToliSenders = new Set(current.formerToliSenders);
+          if (member) formerToliSenders.delete(userId);
+          else formerToliSenders.add(userId);
+          return { ...current, formerToliSenders };
+        });
+        dispatch(baseApi.util.invalidateTags(["ToliChannel", "ToliMessages"]));
+      },
+      onReconnect: () => {
+        if (!membersScope) return;
+        const { channelId } = membersScope;
+        const previousDepartures = messageState.formerToliSenders;
+        setMessageState((current) =>
+          current.channelId === channelId
+            ? { ...current, older: [], live: [], hasPaged: false }
+            : current,
+        );
+        void myToliMessagesQuery
+          .refetch()
+          .unwrap()
+          .then(
+            () => {
+              setMessageState((current) =>
+                current.channelId === channelId &&
+                current.formerToliSenders === previousDepartures
+                  ? { ...current, formerToliSenders: new Set() }
+                  : current,
+              );
+            },
+            () => {},
+          );
+        dispatch(baseApi.util.invalidateTags(["ToliChannel"]));
+      },
+    },
+  );
 
   const onlineCount =
-    online !== null ? online : activeChannel?.onlineCount ?? 0;
+    online !== null ? online : (activeChannel?.onlineCount ?? 0);
 
   const sendErrorCode = socketError?.code ?? sendState.code;
 
@@ -282,12 +380,12 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   }
 
   async function handleLoadOlder() {
-    if (!activeChannel || !nextCursor) {
+    if (!activeChannel || !nextCursor || (isToliRoute && !membersScope)) {
       return;
     }
 
-    const result = isToliRoute
-      ? await loadToliOlder({ cursor: nextCursor }).unwrap()
+    const result = membersScope
+      ? await loadToliOlder({ ...membersScope, cursor: nextCursor }).unwrap()
       : await loadOlder({
           slug: activeChannel.slug,
           cursor: nextCursor,
@@ -295,6 +393,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
     if (result.messages.length > 0) {
       setMessageState((current) => {
+        if (current.channelId !== activeChannel.id) return current;
         const known = new Set([
           ...current.older.map((item) => item.id),
           ...initialMessages.map((item) => item.id),
@@ -308,11 +407,15 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
         };
       });
     } else {
-      setMessageState((current) => ({
-        ...current,
-        cursor: result.pageInfo.nextCursor,
-        hasPaged: true,
-      }));
+      setMessageState((current) =>
+        current.channelId !== activeChannel.id
+          ? current
+          : {
+              ...current,
+              cursor: result.pageInfo.nextCursor,
+              hasPaged: true,
+            },
+      );
     }
   }
 
@@ -328,13 +431,19 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   }
 
   return (
-    <AppShell>
-      <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] bg-background lg:h-dvh lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_300px]">
-        <section className="grid min-h-dvh min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] bg-surface lg:min-h-0 lg:overflow-hidden">
+    <AppShell fixedViewport>
+      <div
+        className={cn(
+          "channel-chat grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden",
+          (!isToliRoute || membersScope) &&
+            "xl:grid-cols-[minmax(0,1fr)_17.5rem]",
+        )}
+      >
+        <section className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
           <header
             className={cn(
               CHAT_GUTTER,
-              "sticky top-0 z-10 h-16 border-b border-line bg-surface/90 backdrop-blur lg:overflow-hidden",
+              "channel-chat-header z-10 h-16 border-b sm:h-[4.5rem]",
             )}
           >
             <div className={cn(CHAT_COLUMN, "flex h-full items-center gap-3")}>
@@ -351,7 +460,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
               {activeChannel ? (
                 <span
                   className={cn(
-                    "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
+                    "grid h-10 w-10 shrink-0 place-items-center rounded-2xl",
                     channelColor(activeChannel.type).bg,
                     channelColor(activeChannel.type).text,
                   )}
@@ -364,44 +473,85 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <h1 className="truncate text-base font-bold text-ink">
+                <h1 className="truncate text-base font-semibold tracking-tight text-ink sm:text-lg">
                   {activeChannel?.name ?? "Channels"}
                 </h1>
-                <p className="text-xs text-ink-subtle">
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-muted">
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      onlineCount > 0 ? "bg-success" : "bg-ink-subtle",
+                    )}
+                    aria-hidden
+                  />
                   {onlineCount.toLocaleString()} online
                 </p>
               </div>
               {activeChannel?.toli ? (
-                <ToliBadge name={activeChannel.toli.name} className="hidden sm:inline-flex" />
+                <ToliBadge
+                  name={activeChannel.toli.name}
+                  className="hidden sm:inline-flex"
+                />
               ) : null}
-              <Badge variant="success" className="hidden gap-1 sm:inline-flex">
-                <Wifi className="h-3.5 w-3.5" aria-hidden />
-                Live
-              </Badge>
+              {membersScope && (
+                <Sheet key={membersScope.channelId}>
+                  <SheetTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="xl:hidden"
+                      aria-label="Toli members"
+                      title="Toli members"
+                    >
+                      <Users className="size-5" aria-hidden />
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent
+                    side="right"
+                    aria-describedby={undefined}
+                    className="w-[min(19rem,88vw)] gap-0 p-0"
+                  >
+                    <SheetHeader className="shrink-0 border-b border-line px-4 py-5 pr-16 text-left">
+                      <SheetTitle>{membersHeading}</SheetTitle>
+                    </SheetHeader>
+                    <div className="chat-scrollbar min-h-0 flex-1 overflow-y-auto p-2">
+                      <ToliMembersList query={membersQuery} />
+                    </div>
+                  </SheetContent>
+                </Sheet>
+              )}
             </div>
           </header>
 
           <div
             ref={scrollContainerRef}
-            className={cn(CHAT_GUTTER, "min-h-0 overflow-y-auto py-4")}
+            className={cn(
+              CHAT_GUTTER,
+              "chat-scrollbar min-h-0 overflow-y-auto overscroll-contain py-5",
+            )}
           >
-            <div className={cn(CHAT_COLUMN, "flex flex-col gap-4")}>
+            <div className={cn(CHAT_COLUMN, "flex min-h-full flex-col")}>
               {hasApiError ? (
                 <div className="flex items-start gap-3 rounded-xl border border-warning bg-warning-soft p-3 text-sm text-warning-ink">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  <AlertCircle
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden
+                  />
                   <p>
-                    Channel data is not reachable right now. Please check the API
-                    server and try again.
+                    Channel data is not reachable right now. Please check the
+                    API server and try again.
                   </p>
                 </div>
               ) : null}
 
               {activeChannel && nextCursor ? (
-                <div className="flex justify-center">
+                <div className="mb-3 flex justify-center">
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
+                    className="rounded-full"
                     onClick={handleLoadOlder}
                     disabled={loadingOlder}
                   >
@@ -433,7 +583,9 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
               {channelNotFound ? (
                 <EmptyState
-                  title={toliSlugMismatch ? "Wrong Toli room" : "Channel unavailable"}
+                  title={
+                    toliSlugMismatch ? "Wrong Toli room" : "Channel unavailable"
+                  }
                   message={
                     toliSlugMismatch
                       ? "This room belongs to another Toli. Open your own Toli room instead."
@@ -461,245 +613,222 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
               !messagesQuery.isLoading &&
               visibleMessages.length === 0 ? (
                 <EmptyState
+                  icon={MessageCircle}
+                  className="channel-chat-empty my-auto"
                   title="No messages yet"
                   message="Be the first to start the conversation."
                 />
               ) : null}
 
-              {visibleMessages.map((item) => (
-                <article key={item.id} className="flex items-start gap-3">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="shrink-0 cursor-pointer rounded-full p-0 shadow-none outline-none focus-visible:ring-0"
-                        aria-label={`View ${item.sender.publicUserId ?? item.sender.username}'s profile`}
-                      >
-                        <UserAvatar user={item.sender} size={40} />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      side="right"
-                      sideOffset={8}
-                      align="start"
-                      className="w-56 p-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <UserAvatar user={item.sender} size={48} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-ink">
-                            {item.sender.displayName}
-                          </p>
-                          <p className="truncate text-xs text-ink-subtle">
-                            <HirotoliId
-                              publicUserId={item.sender.publicUserId}
-                              username={item.sender.username}
-                            />
-                          </p>
-                          {item.sender.toli ? (
-                            <ToliBadge
-                              name={item.sender.toli.name}
-                              className="mt-1"
-                            />
-                          ) : null}
-                        </div>
-                      </div>
-                      {item.sender.role && item.sender.role !== "user" ? (
-                        <div className="mt-2 flex items-center gap-1.5">
-                          <ShieldCheck className="h-3 w-3 text-brand" />
-                          <span className="text-xs font-medium text-ink-subtle">
-                            {item.sender.role}
-                          </span>
-                        </div>
-                      ) : null}
-                      <DropdownMenuSeparator />
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="w-full justify-center bg-brand text-on-brand hover:bg-brand-hover"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          if (item.sender.publicUserId) {
-                            void navigate(`/profile/${item.sender.publicUserId}`);
-                          }
-                        }}
-                      >
-                        Visit profile
-                      </Button>
-                      {isLoggedIn &&
-                      authQuery.data?.user?.id !== item.sender.id ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          className="mt-1 w-full justify-center text-ink-subtle"
-                          onClick={() => {
-                            setReportTarget({
-                              targetChannelMessageId: item.id,
-                            });
-                          }}
+              {visibleMessages.map((item, index) => {
+                const previous = visibleMessages[index - 1];
+                const date = new Date(item.createdAt);
+                const previousDate = previous
+                  ? new Date(previous.createdAt)
+                  : null;
+                const showDay =
+                  Number.isFinite(date.getTime()) &&
+                  date.toDateString() !== previousDate?.toDateString();
+                const continuation = Boolean(
+                  previous &&
+                  previousDate &&
+                  !showDay &&
+                  previous.sender.id === item.sender.id &&
+                  Math.abs(date.getTime() - previousDate.getTime()) <=
+                    GROUP_WINDOW_MS,
+                );
+                const own = viewerId === item.sender.id;
+
+                return (
+                  <Fragment key={item.id}>
+                    {showDay && (
+                      <div className="channel-chat-date mt-5 flex items-center gap-3 first:mt-0">
+                        <time
+                          className="rounded-full border px-3 py-1 text-xs font-medium text-ink-muted"
+                          dateTime={item.createdAt}
                         >
-                          Report message
-                        </Button>
-                      ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-ink">
-                        {item.sender.displayName}
-                      </span>
-                      {item.sender.toli ? (
-                        <ToliBadge name={item.sender.toli.name} />
-                      ) : null}
-                      {item.sender.role && item.sender.role !== "user" ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold text-brand-ink">
-                          <ShieldCheck className="h-3 w-3" aria-hidden />
-                          {item.sender.role}
-                        </span>
-                      ) : null}
-                      <time className="text-xs text-ink-subtle">
-                        {new Intl.DateTimeFormat("en", {
-                          hour: "numeric",
-                          minute: "2-digit",
-                        }).format(new Date(item.createdAt))}
-                      </time>
-                    </div>
-                    <p className="mt-1 break-words text-sm leading-6 text-ink-muted">
-                      {item.body}
-                    </p>
-                  </div>
-                </article>
-              ))}
+                          {dayFormat.format(date)}
+                        </time>
+                      </div>
+                    )}
+                    <ChannelMessageRow
+                      message={item}
+                      own={own}
+                      continuation={continuation}
+                      animateEntrance={liveMessageIds.has(item.id)}
+                      onProfile={(publicUserId) =>
+                        void navigate(`/profile/${publicUserId}`)
+                      }
+                      onReport={
+                        isLoggedIn && !own
+                          ? () =>
+                              setReportTarget({
+                                targetChannelMessageId: item.id,
+                              })
+                          : undefined
+                      }
+                    />
+                  </Fragment>
+                );
+              })}
             </div>
           </div>
 
           <footer
             className={cn(
               CHAT_GUTTER,
-              "border-t border-line bg-surface py-3 lg:overflow-hidden",
+              "channel-chat-footer border-t py-2.5 sm:py-3",
             )}
           >
             <div className={CHAT_COLUMN}>
-              {!isLoggedIn ? (
-                <div className="mb-3 rounded-xl border border-brand-soft bg-brand-soft p-4">
-                  <p className="text-sm font-bold text-ink">
-                    Login to chat
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-ink-muted">
-                    Guests can read public channels. Sending messages, profiles,
-                    connections, and private chat unlock after login.
-                  </p>
-                  <div className="mt-3">
+              {isLoggedIn ? (
+                <>
+                  <ComposerStatus
+                    status={status}
+                    banned={banned}
+                    muted={muted}
+                    sending={sendState.status === "sending"}
+                    errorCode={sendErrorCode}
+                    retryAfterMs={sendState.retryAfterMs}
+                  />
+                  <div className="channel-composer flex items-end gap-1.5 rounded-[1.25rem] border p-1.5 sm:gap-3">
+                    <textarea
+                      aria-label="Message"
+                      aria-describedby="channel-message-length"
+                      value={message}
+                      onChange={(event) => setMessage(event.target.value)}
+                      maxLength={CHAT_MESSAGE_MAX_LENGTH}
+                      disabled={banned || muted || status !== "connected"}
+                      rows={1}
+                      placeholder={
+                        banned
+                          ? "Your account is banned"
+                          : muted
+                            ? "Your account is muted"
+                            : "Type a message…"
+                      }
+                      className="min-h-10 max-h-28 min-w-0 flex-1 resize-none overflow-y-auto rounded-xl px-2.5 py-2.5 text-base leading-5 text-ink outline-none placeholder:text-ink-subtle sm:text-sm [field-sizing:content]"
+                    />
+                    <span
+                      id="channel-message-length"
+                      className={cn(
+                        "self-end pb-3 text-[11px] leading-4 tabular-nums",
+                        message.length === CHAT_MESSAGE_MAX_LENGTH
+                          ? "font-semibold text-brand-ink"
+                          : "text-ink-subtle",
+                      )}
+                    >
+                      {message.length}/{CHAT_MESSAGE_MAX_LENGTH}
+                    </span>
                     <Button
                       type="button"
-                      onClick={() => navigate("/login")}
-                      className="w-full gap-2"
+                      size="icon"
+                      className="size-10 shrink-0 rounded-[0.875rem]"
+                      disabled={
+                        banned ||
+                        muted ||
+                        status !== "connected" ||
+                        sendState.status === "sending" ||
+                        !isValidMessage
+                      }
+                      onClick={handleSend}
+                      aria-label="Send message"
                     >
-                      <LogIn className="h-4 w-4" />
-                      Login
+                      <SendHorizonal className="size-[1.125rem]" aria-hidden />
                     </Button>
                   </div>
-                </div>
+                </>
               ) : (
-                <ComposerStatus
-                  status={status}
-                  banned={banned}
-                  muted={muted}
-                  sending={sendState.status === "sending"}
-                  errorCode={sendErrorCode}
-                  retryAfterMs={sendState.retryAfterMs}
-                />
+                <div className="channel-composer flex items-center justify-between gap-3 rounded-[1.25rem] border py-1.5 pr-1.5 pl-3.5">
+                  <p className="text-sm font-medium text-ink">
+                    Log in to join the conversation
+                  </p>
+                  <Button
+                    type="button"
+                    onClick={() => navigate("/login")}
+                    className="shrink-0 gap-2 rounded-[0.875rem]"
+                  >
+                    <LogIn className="size-4" aria-hidden />
+                    Log in
+                  </Button>
+                </div>
               )}
-              <div className="flex items-end gap-2">
-                <textarea
-                  value={message}
-                  onChange={(event) => setMessage(event.target.value)}
-                  maxLength={500}
-                  disabled={!isLoggedIn || banned || muted || status !== "connected"}
-                  rows={1}
-                  placeholder={
-                    !isLoggedIn
-                      ? "Login to chat"
-                      : banned
-                        ? "Your account is banned"
-                        : muted
-                          ? "Your account is muted"
-                          : "Type a message"
-                  }
-                  className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-line bg-surface-muted px-3 py-3 text-sm text-ink placeholder:text-ink-subtle"
-                />
-                <Button
-                  type="button"
-                  size="icon"
-                  disabled={
-                    !isLoggedIn ||
-                    banned ||
-                    muted ||
-                    status !== "connected" ||
-                    sendState.status === "sending" ||
-                    !isValidMessage
-                  }
-                  onClick={handleSend}
-                  aria-label="Send message"
-                >
-                  <SendHorizonal className="h-5 w-5" aria-hidden />
-                </Button>
-              </div>
             </div>
           </footer>
         </section>
 
-        <aside className="hidden overflow-y-auto border-l border-line bg-surface-muted p-4 xl:block">
-          <div className="rounded-xl border border-line bg-surface p-4">
-            <Info className="mb-3 h-5 w-5 text-ink-subtle" aria-hidden />
-            <h2 className="text-sm font-bold text-ink">
-              {isLoggedIn ? "Session active" : "Guest access"}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-ink-muted">
-              {isLoggedIn
-                ? "You can read public channel history and manage your profile."
-                : "Public read-only channel access is open. Login is required for profile and private features."}
-            </p>
-            {!isLoggedIn ? (
-              <div className="mt-4">
-                <Button
-                  type="button"
-                  onClick={() => navigate("/login")}
-                  className="w-full gap-2"
-                >
-                  <LogIn className="h-4 w-4" />
-                  Login
-                </Button>
-              </div>
-            ) : null}
-            {isLoggedIn && hasToli && myToliChannelQuery.data ? (
-              <div className="mt-4 rounded-xl border border-line bg-surface-muted p-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-ink-subtle">
-                  My Toli
+        {membersScope ? (
+          <aside
+            aria-label={membersTitle}
+            className="channel-chat-roster chat-scrollbar hidden min-h-0 overflow-y-auto border-l xl:block"
+          >
+            <div className="channel-chat-header sticky top-0 z-10 flex h-[4.5rem] items-center gap-2.5 border-b px-4">
+              <Users className="size-4 text-ink-subtle" aria-hidden />
+              <h2 className="text-sm font-bold text-ink">{membersHeading}</h2>
+            </div>
+            <div className="p-2">
+              <ToliMembersList query={membersQuery} />
+            </div>
+          </aside>
+        ) : !isToliRoute ? (
+          <aside
+            aria-label="Channel information"
+            className="channel-chat-roster chat-scrollbar hidden min-h-0 overflow-y-auto border-l xl:block"
+          >
+            <div className="channel-chat-header sticky top-0 z-10 flex h-[4.5rem] items-center gap-2.5 border-b px-4">
+              <Info className="size-4 text-ink-subtle" aria-hidden />
+              <h2 className="text-sm font-bold text-ink">
+                Channel information
+              </h2>
+            </div>
+            <div className="space-y-4 p-4">
+              <section>
+                <h3 className="text-sm font-semibold text-ink">
+                  {isLoggedIn ? "Session active" : "Guest access"}
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink-muted">
+                  {isLoggedIn
+                    ? "You can read public channel history and manage your profile."
+                    : "You can read public channels as a guest. Log in to send messages and use private chat."}
                 </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    navigate(`/channels/${myToliChannelQuery.data?.slug}`)
-                  }
-                  className="mt-2 flex w-full items-center justify-between gap-2 text-left"
-                >
-                  <span className="truncate text-sm font-semibold text-ink">
-                    {myToliChannelQuery.data.name}
-                  </span>
-                  <ToliBadge
-                    name={
-                      myToli?.name ??
-                      myToliChannelQuery.data.toli?.name ??
-                      "Toli"
+                {!isLoggedIn && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => navigate("/login")}
+                    className="mt-3 gap-2"
+                  >
+                    <LogIn className="size-4" aria-hidden />
+                    Log in
+                  </Button>
+                )}
+              </section>
+              {isLoggedIn && myToliChannelQuery.data && (
+                <section className="border-t border-line pt-4">
+                  <h3 className="text-sm font-semibold text-ink">My Toli</h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(`/channels/${myToliChannelQuery.data?.slug}`)
                     }
-                  />
-                </button>
-              </div>
-            ) : null}
-          </div>
-        </aside>
+                    className="mt-1 flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface"
+                  >
+                    <span className="truncate text-sm text-ink">
+                      {myToliChannelQuery.data.name}
+                    </span>
+                    <ToliBadge
+                      name={
+                        myToli?.name ??
+                        myToliChannelQuery.data.toli?.name ??
+                        "Toli"
+                      }
+                    />
+                  </button>
+                </section>
+              )}
+            </div>
+          </aside>
+        ) : null}
       </div>
 
       <Sheet open={isChannelListOpen} onOpenChange={setIsChannelListOpen}>
@@ -770,7 +899,9 @@ function ComposerStatus({
         <p className="text-sm font-bold text-ink">Slow down</p>
         <p className="mt-1 text-xs leading-5 text-ink-muted">
           You are sending messages too quickly.
-          {retryAfterMs ? ` Try again in ${Math.ceil(retryAfterMs / 1000)}s.` : ""}
+          {retryAfterMs
+            ? ` Try again in ${Math.ceil(retryAfterMs / 1000)}s.`
+            : ""}
         </p>
       </div>
     );
@@ -825,7 +956,7 @@ function errorMessage(code: string): string {
     case "MESSAGE_REQUIRED":
       return "Message cannot be empty.";
     case "MESSAGE_TOO_LONG":
-      return "Message must be 500 characters or fewer.";
+      return `Message must be ${CHAT_MESSAGE_MAX_LENGTH} characters or fewer.`;
     case "RATE_LIMITED":
       return "You are sending messages too quickly.";
     case "TOLI_FORBIDDEN":

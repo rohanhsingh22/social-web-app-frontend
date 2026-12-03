@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useHomeVoiceTokenMutation } from "@/features/home/api";
+import {
+  useHomeVoiceTokenMutation,
+  useRecordHomeEventMutation,
+} from "@/features/home/api";
 import { getHomeErrorCode } from "@/features/home/use-home-actions";
 import { LivekitVoiceProvider } from "./livekit-home-voice-provider";
 import {
@@ -27,12 +30,21 @@ export function useHomeVoice(input: {
   }
 
   const [getToken] = useHomeVoiceTokenMutation();
+  const [recordEvent] = useRecordHomeEventMutation({
+    selectFromResult: () => ({}),
+  });
   const [connectionState, setConnectionState] =
     useState<HomeVoiceConnectionState>("disconnected");
   // Join muted: no surprise hot mic; one tap to speak.
   const [isMuted, setIsMuted] = useState(true);
   const [isSpeakerEnabled, setIsSpeakerEnabled] = useState(true);
+  const [mutedParticipants, setMutedParticipants] = useState<
+    ReadonlySet<string>
+  >(new Set());
   const [speakingIds, setSpeakingIds] = useState<string[]>([]);
+  const [microphones, setMicrophones] = useState<ReadonlyMap<string, boolean>>(
+    () => new Map(),
+  );
   const [error, setError] = useState<string | null>(null);
   // True while a rejoin backoff timer is armed. Kept separate from
   // connectionState on purpose: flipping connectionState inside the retry
@@ -46,6 +58,7 @@ export function useHomeVoice(input: {
   const intentionalRef = useRef(false);
   const attemptsRef = useRef(0);
   const retryTimerRef = useRef<number | null>(null);
+  const generationRef = useRef(0);
 
   useEffect(() => {
     stateRef.current = connectionState;
@@ -67,30 +80,50 @@ export function useHomeVoice(input: {
 
     return provider.subscribe({
       onConnectionState: (next) => {
+        const previous = stateRef.current;
+        stateRef.current = next;
         setConnectionState(next);
         if (next === "connected") {
+          if (previous !== "connected") {
+            const recovered =
+              previous === "reconnecting" || attemptsRef.current > 0;
+            void recordEvent(
+              recovered ? "voice.reconnected" : "voice.connected",
+            );
+          }
           attemptsRef.current = 0;
           setRejoining(false);
           setError(null);
         }
+        if (
+          next === "disconnected" &&
+          previous === "connected" &&
+          !intentionalRef.current
+        ) {
+          void recordEvent("voice.disconnected");
+        }
       },
       onSpeakersChanged: (identities) => setSpeakingIds(identities),
+      onMicrophonesChanged: setMicrophones,
       onError: (code) => setError(code),
     });
-  }, []);
+  }, [recordEvent]);
 
   const connectInternal = useCallback(
     async (resetAttempts: boolean) => {
       const provider = providerRef.current;
       if (
         !provider ||
+        !homeIdRef.current ||
         stateRef.current === "connected" ||
-        stateRef.current === "connecting"
+        stateRef.current === "connecting" ||
+        stateRef.current === "reconnecting"
       ) {
         return;
       }
 
       intentionalRef.current = false;
+      const generation = ++generationRef.current;
       if (resetAttempts) {
         attemptsRef.current = 0;
       }
@@ -100,6 +133,7 @@ export function useHomeVoice(input: {
         retryTimerRef.current = null;
       }
       setError(null);
+      stateRef.current = "connecting";
       setConnectionState("connecting");
 
       let credentials: { token: string; serverUrl: string };
@@ -110,29 +144,43 @@ export function useHomeVoice(input: {
         }
         credentials = { token: result.token, serverUrl: result.serverUrl };
       } catch (requestError) {
-        const code = getHomeErrorCode(requestError) ?? "VOICE_UNAVAILABLE";
+        if (generation !== generationRef.current) return;
+        const code = getHomeErrorCode(requestError) ?? "VOICE_CONNECT_FAILED";
         // Missing server configuration never self-heals mid-session — don't
         // burn the rejoin budget on it. Manual Retry still works after the
         // server is provisioned and restarted.
-        if (code === "VOICE_UNAVAILABLE") {
+        if (code === "VOICE_UNAVAILABLE" || code === "NOT_HOME_MEMBER") {
           intentionalRef.current = true;
         }
+        stateRef.current = "disconnected";
         setConnectionState("disconnected");
         setError(code);
         return;
       }
 
+      if (generation !== generationRef.current) return;
       try {
         await provider.connect(credentials);
-        await provider.setMicrophoneEnabled(!mutedRef.current);
-        provider.setSpeakerEnabled(true);
-        setIsSpeakerEnabled(true);
       } catch (connectError) {
+        if (generation !== generationRef.current) return;
+        stateRef.current = "disconnected";
         setConnectionState("disconnected");
         setError(getHomeErrorCode(connectError) ?? "VOICE_CONNECT_FAILED");
+        void recordEvent("voice.connect_failed");
+        return;
+      }
+
+      if (generation !== generationRef.current || mutedRef.current) return;
+      try {
+        await provider.setMicrophoneEnabled(true);
+      } catch {
+        if (generation !== generationRef.current) return;
+        mutedRef.current = true;
+        setIsMuted(true);
+        setError("MICROPHONE_BLOCKED");
       }
     },
-    [getToken],
+    [getToken, recordEvent],
   );
 
   const connect = useCallback(() => {
@@ -141,6 +189,7 @@ export function useHomeVoice(input: {
 
   const disconnect = useCallback(async () => {
     intentionalRef.current = true;
+    generationRef.current += 1;
     setRejoining(false);
     if (retryTimerRef.current !== null) {
       window.clearTimeout(retryTimerRef.current);
@@ -175,21 +224,21 @@ export function useHomeVoice(input: {
 
     attemptsRef.current += 1;
     setRejoining(true);
-    retryTimerRef.current = window.setTimeout(
-      () => {
-        retryTimerRef.current = null;
-        void providerRef.current
-          ?.disconnect()
-          .catch(() => undefined)
-          .then(() => {
-            // Fresh token path: reset the in-flight guard and reconnect
-            // WITHOUT resetting the attempt budget.
-            stateRef.current = "disconnected";
-            void connectInternal(false);
-          });
-      },
-      reconnectDelay(attemptsRef.current),
-    );
+    retryTimerRef.current = window.setTimeout(() => {
+      retryTimerRef.current = null;
+      const generation = generationRef.current;
+      void providerRef.current
+        ?.disconnect()
+        .catch(() => undefined)
+        .then(() => {
+          if (generation !== generationRef.current || intentionalRef.current)
+            return;
+          // Fresh token path: reset the in-flight guard and reconnect
+          // WITHOUT resetting the attempt budget.
+          stateRef.current = "disconnected";
+          void connectInternal(false);
+        });
+    }, reconnectDelay(attemptsRef.current));
 
     return () => {
       if (retryTimerRef.current !== null) {
@@ -216,6 +265,8 @@ export function useHomeVoice(input: {
     const provider = providerRef.current;
     return () => {
       intentionalRef.current = true;
+      generationRef.current += 1;
+      stateRef.current = "disconnected";
       if (retryTimerRef.current !== null) {
         window.clearTimeout(retryTimerRef.current);
         retryTimerRef.current = null;
@@ -226,13 +277,14 @@ export function useHomeVoice(input: {
 
   const toggleMute = useCallback(async () => {
     const provider = providerRef.current;
-    if (!provider) {
+    if (!provider || stateRef.current !== "connected") {
       return;
     }
 
     const nextMuted = !mutedRef.current;
     try {
       await provider.setMicrophoneEnabled(!nextMuted);
+      mutedRef.current = nextMuted;
       setIsMuted(nextMuted);
     } catch {
       setError("MICROPHONE_BLOCKED");
@@ -245,23 +297,37 @@ export function useHomeVoice(input: {
       return;
     }
 
-    const nextEnabled = !provider.speakerEnabled;
+    const nextEnabled =
+      error === "AUDIO_PLAYBACK_BLOCKED" || !provider.speakerEnabled;
+    if (error === "AUDIO_PLAYBACK_BLOCKED") setError(null);
     provider.setSpeakerEnabled(nextEnabled);
     setIsSpeakerEnabled(nextEnabled);
-  }, []);
+  }, [error]);
+
+  function toggleParticipantMute(userId: string) {
+    const next = new Set(mutedParticipants);
+    const muted = !next.has(userId);
+    if (muted) next.add(userId);
+    else next.delete(userId);
+    providerRef.current?.setParticipantMuted(userId, muted);
+    setMutedParticipants(next);
+  }
 
   return {
     connectionState,
     rejoining,
     isMuted,
     isSpeakerEnabled,
+    mutedParticipants,
     speakingIds,
+    microphones,
     error,
     connect: () => void connect(),
     disconnect: () => void disconnect(),
     retry: () => void connect(),
     toggleMute: () => void toggleMute(),
     toggleSpeaker,
+    toggleParticipantMute,
     clearError: () => setError(null),
   };
 }

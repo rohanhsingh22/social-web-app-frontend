@@ -1,19 +1,28 @@
 import { useState } from "react";
-import { LogIn, Plus, Users } from "lucide-react";
+import { ChevronDown, LogIn, Plus, Shield, Users } from "lucide-react";
 import { PersonRow } from "@/components/common/person-row";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useHomePrivacyQuery, useUpdateHomePrivacyMutation } from "@/features/home/api";
 import { homeErrorMessage } from "@/features/home/home-errors";
 import { useHomeConnectionList } from "@/features/home/use-home";
 import {
   getHomeErrorCode,
   useHomeActions,
 } from "@/features/home/use-home-actions";
-import type { HomeConnection } from "@/types/domain";
+import type { HomeConnection, HomePrivacy } from "@/types/domain";
 
-export function HomeConnectionsPanel() {
+export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
   const { connections, isLoading, isError, refetch } = useHomeConnectionList();
   const { inviteToHome, requestJoin } = useHomeActions();
+  const [expanded, setExpanded] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     text: string;
@@ -53,12 +62,28 @@ export function HomeConnectionsPanel() {
     >
       <h2
         id="home-connections-title"
-        className="flex items-center gap-2 border-b border-[#f0c68f]/20 bg-linear-to-r from-[#62452e] via-[#423129] to-[#2c2529] px-3 py-2.5 text-[13px] font-semibold tracking-wide"
+        className="bg-linear-to-r from-[#62452e] via-[#423129] to-[#2c2529]"
       >
-        <Users className="size-4 shrink-0 text-[#ffd09b]" aria-hidden />
-        Connections
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="home-connections-list"
+          className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 text-left text-[13px]! font-semibold! tracking-wide hover:bg-white/5 focus-visible:-outline-offset-2"
+          onClick={() => setExpanded((current) => !current)}
+        >
+          <Users className="size-4 shrink-0 text-[#ffd09b]" aria-hidden />
+          Connections
+          <ChevronDown
+            className={`ml-auto size-3.5 text-[#ffd09b] motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
+            aria-hidden
+          />
+        </button>
       </h2>
-      <div className="h-[13.75rem] [@media(max-height:620px)]:h-[8.25rem]">
+      <div
+        id="home-connections-list"
+        hidden={!expanded}
+        className="border-t border-[#f0c68f]/20"
+      >
         {isLoading ? (
           <div className="grid gap-2 px-3 py-2.5" role="status">
             <span className="sr-only">Loading connections…</span>
@@ -85,7 +110,7 @@ export function HomeConnectionsPanel() {
           <ul
             aria-label="Home connections"
             tabIndex={0}
-            className="h-full divide-y divide-[#f0c68f]/10 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#ffc37a] [scrollbar-color:#88715e_transparent] [scrollbar-width:thin]"
+            className="max-h-33 divide-y divide-[#f0c68f]/10 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#ffc37a] sm:max-h-55 [@media(max-height:620px)]:max-h-22 [scrollbar-color:#88715e_transparent] [scrollbar-width:thin]"
           >
             {connections.map((connection) => (
               <li
@@ -94,6 +119,7 @@ export function HomeConnectionsPanel() {
               >
                 <ConnectionRow
                   connection={connection}
+                  hasHome={hasHome}
                   busy={busyId === connection.userId}
                   actionPending={busyId !== null}
                   onAction={() => void actOnConnection(connection)}
@@ -103,6 +129,7 @@ export function HomeConnectionsPanel() {
           </ul>
         )}
       </div>
+      <HomePrivacyMenu />
       {feedback && (
         <p
           role={feedback.error ? "alert" : "status"}
@@ -115,13 +142,75 @@ export function HomeConnectionsPanel() {
   );
 }
 
+function HomePrivacyMenu() {
+  const { data, isError, refetch } = useHomePrivacyQuery();
+  const [update, { isLoading }] = useUpdateHomePrivacyMutation();
+  const [failed, setFailed] = useState(false);
+
+  async function changePrivacy(next: Partial<HomePrivacy>) {
+    setFailed(false);
+    try {
+      await update(next).unwrap();
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center gap-2 border-t border-[#f0c68f]/15 px-3 text-left text-xs! font-semibold! text-[#ffd09b] hover:bg-white/5 focus-visible:-outline-offset-2"
+        >
+          <Shield className="size-3.5" aria-hidden /> Privacy
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
+        <DropdownMenuLabel>Home privacy</DropdownMenuLabel>
+        {isError && !data ? (
+          <Button variant="ghost" size="sm" onClick={() => void refetch()}>
+            Reload privacy options
+          </Button>
+        ) : (
+          <>
+            <DropdownMenuCheckboxItem
+              checked={data?.hideHomeOnline ?? false}
+              disabled={!data || isLoading}
+              onSelect={(event) => event.preventDefault()}
+              onCheckedChange={(hideHomeOnline) => void changePrivacy({ hideHomeOnline })}
+            >
+              Hide my online status
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={data?.allowHomeInvites === false}
+              disabled={!data || isLoading}
+              onSelect={(event) => event.preventDefault()}
+              onCheckedChange={(blocked) => void changePrivacy({ allowHomeInvites: !blocked })}
+            >
+              Block Home invitations
+            </DropdownMenuCheckboxItem>
+          </>
+        )}
+        {failed && (
+          <p role="alert" className="px-2 py-1.5 text-xs text-danger-ink">
+            Couldn’t save your change. Try again.
+          </p>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function ConnectionRow({
   connection,
+  hasHome,
   busy,
   actionPending,
   onAction,
 }: {
   connection: HomeConnection;
+  hasHome: boolean;
   busy: boolean;
   actionPending: boolean;
   onAction: () => void;
@@ -129,6 +218,9 @@ function ConnectionRow({
   const online = connection.presence === "online";
   const inMyHome = connection.homeState === "MY_HOME";
   const inOtherHome = connection.homeState === "OTHER_HOME";
+  const canAct = online && !inMyHome && (
+    inOtherHome ? !hasHome : connection.canReceiveHomeInvites !== false
+  );
   const presence = online ? "Online" : "Offline";
   const homeStatus = inMyHome
     ? "In your Home"
@@ -170,7 +262,7 @@ function ConnectionRow({
         </span>
       }
       trailing={
-        online && !inMyHome ? (
+        canAct ? (
           <Button
             size="icon"
             variant="outline"

@@ -26,6 +26,7 @@ export class CharacterModelBoundary extends Component<
     scale?: number;
     opacity?: number;
     presentation?: "home";
+    onLoadFailure?: () => void;
     children?: ReactNode;
   },
   BoundaryState
@@ -42,6 +43,7 @@ export class CharacterModelBoundary extends Component<
       this.setState({ attempt: 1 });
     } else {
       this.setState({ attempt: 2 });
+      this.props.onLoadFailure?.();
     }
   }
 

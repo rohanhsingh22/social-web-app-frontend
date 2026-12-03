@@ -11,7 +11,6 @@ import {
   remainingSeconds,
 } from "@/features/home/home-countdown";
 import { homeErrorMessage } from "@/features/home/home-errors";
-import { HomeFullDialog } from "@/components/home/home-full-dialog";
 import type { HomeJoinRequest } from "@/types/domain";
 
 // Incoming join-request popup (Phase 14): whoever the requester discovered
@@ -19,9 +18,11 @@ import type { HomeJoinRequest } from "@/types/domain";
 export function HomeJoinRequestDialog({
   joinRequest,
   onDone,
+  onFull,
 }: {
   joinRequest: HomeJoinRequest;
   onDone: () => void;
+  onFull: () => void;
 }) {
   const navigate = useNavigate();
   const actions = useHomeActions();
@@ -30,7 +31,6 @@ export function HomeJoinRequestDialog({
     remainingSeconds(joinRequest.expiresAt),
   );
   const [failedCode, setFailedCode] = useState<string | null>(null);
-  const [fullOpen, setFullOpen] = useState(false);
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
 
   const requesterName =
@@ -38,23 +38,17 @@ export function HomeJoinRequestDialog({
       ?.displayName ?? "Someone";
 
   useEffect(() => {
-    setSecondsLeft(remainingSeconds(joinRequest.expiresAt));
-    setFailedCode(null);
-    setFullOpen(false);
-    setBusy(null);
-  }, [joinRequest.id, joinRequest.expiresAt]);
+    if (secondsLeft <= 0 && !busy) {
+      onDone();
+    }
+  }, [busy, secondsLeft, onDone]);
 
   useEffect(() => {
-    if (secondsLeft <= 0) {
-      onDone();
-      return;
-    }
-
     const timer = window.setInterval(() => {
       setSecondsLeft(remainingSeconds(joinRequest.expiresAt));
-    }, 1000);
+    }, 250);
     return () => window.clearInterval(timer);
-  }, [joinRequest.expiresAt, secondsLeft, onDone]);
+  }, [joinRequest.expiresAt]);
 
   async function handleAccept() {
     setBusy("accept");
@@ -66,11 +60,10 @@ export function HomeJoinRequestDialog({
     } catch (error) {
       const code = getHomeErrorCode(error);
       if (code === "HOME_FULL") {
-        onDone();
-        setFullOpen(true);
+        onFull();
         return;
       }
-      setFailedCode(code);
+      setFailedCode(code ?? "UNKNOWN");
     } finally {
       setBusy(null);
     }
@@ -84,7 +77,7 @@ export function HomeJoinRequestDialog({
     } catch (error) {
       const code = getHomeErrorCode(error);
       if (code !== "JOIN_REQUEST_EXPIRED") {
-        setFailedCode(code);
+        setFailedCode(code ?? "UNKNOWN");
         setBusy(null);
         return;
       }
@@ -98,7 +91,7 @@ export function HomeJoinRequestDialog({
         role="alertdialog"
         aria-label={`Join request from ${requesterName}`}
         aria-describedby="home-join-request-countdown"
-        className="fixed inset-x-4 bottom-20 z-50 mx-auto w-full max-w-sm rounded-3xl border border-line bg-surface p-4 shadow-xl sm:inset-x-auto sm:bottom-8 sm:right-8 sm:mx-0"
+        className="fixed inset-x-4 bottom-20 z-50 mx-auto max-w-sm rounded-3xl border border-line bg-surface p-4 shadow-xl sm:inset-x-auto sm:bottom-8 sm:right-8 sm:mx-0 sm:w-full"
       >
         <p className="text-sm text-ink">
           <span className="font-semibold">{requesterName}</span> wants to join
@@ -140,7 +133,6 @@ export function HomeJoinRequestDialog({
           </Button>
         </div>
       </div>
-      <HomeFullDialog open={fullOpen} onOpenChange={setFullOpen} />
     </>
   );
 }

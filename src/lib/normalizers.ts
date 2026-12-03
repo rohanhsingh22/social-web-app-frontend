@@ -939,6 +939,7 @@ export function normalizeHomeConnection(value: unknown): HomeConnection {
     homeState: normalizeHomeConnectionState(
       record.homeState ?? record.home_state,
     ),
+    canReceiveHomeInvites: asBoolean(record.canReceiveHomeInvites, true),
     // Authoritative relationship state for the identity card (spec §22).
     connectionStatus:
       asOptionalString(

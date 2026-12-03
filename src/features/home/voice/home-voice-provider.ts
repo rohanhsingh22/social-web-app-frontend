@@ -11,6 +11,7 @@ export type HomeVoiceConnectionState =
 export type HomeVoiceEvents = {
   onConnectionState?: (state: HomeVoiceConnectionState) => void;
   onSpeakersChanged?: (identities: string[]) => void;
+  onMicrophonesChanged?: (microphones: ReadonlyMap<string, boolean>) => void;
   onError?: (code: string) => void;
 };
 
@@ -22,5 +23,6 @@ export interface VoiceProvider {
   disconnect(): Promise<void>;
   setMicrophoneEnabled(enabled: boolean): Promise<void>;
   setSpeakerEnabled(enabled: boolean): void;
+  setParticipantMuted(identity: string, muted: boolean): void;
   subscribe(events: HomeVoiceEvents): () => void;
 }

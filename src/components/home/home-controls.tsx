@@ -33,7 +33,7 @@ export function HomeControls() {
 
   const myRole = home?.members.find((m) => m.userId === userId)?.role;
   const isOwner = myRole === "OWNER";
-  const removable = home?.members.filter((m) => m.userId !== userId) ?? [];
+  const peers = home?.members.filter((m) => m.userId !== userId) ?? [];
   const voiceFailed =
     voice.connectionState === "disconnected" && voice.error !== null;
 
@@ -45,7 +45,7 @@ export function HomeControls() {
       await voice.disconnect();
       setLeaveOpen(false);
     } catch (error) {
-      setActionError(getHomeErrorCode(error));
+      setActionError(getHomeErrorCode(error) ?? "UNKNOWN");
     } finally {
       setLeaving(false);
     }
@@ -62,7 +62,7 @@ export function HomeControls() {
       await actions.removeMember(removeTarget.userId).unwrap();
       setRemoveTarget(null);
     } catch (error) {
-      setActionError(getHomeErrorCode(error));
+      setActionError(getHomeErrorCode(error) ?? "UNKNOWN");
     } finally {
       setRemoving(false);
     }
@@ -102,6 +102,7 @@ export function HomeControls() {
           className={cn(controlClass, voice.isMuted && warningClass)}
           aria-label={voice.isMuted ? "Unmute microphone" : "Mute microphone"}
           aria-pressed={!voice.isMuted}
+          disabled={voice.connectionState !== "connected"}
           onClick={() => voice.toggleMute()}
         >
           {voice.isMuted ? (
@@ -135,10 +136,10 @@ export function HomeControls() {
         >
           <PhoneOff className="h-4 w-4" aria-hidden />
         </Button>
-        {isOwner && removable.length > 0 && (
+        {peers.length > 0 && (
           <details>
             <summary
-              aria-label="Manage Home members"
+              aria-label={isOwner ? "Manage Home members" : "Home members"}
               className={cn(
                 controlClass,
                 "grid size-11 cursor-pointer list-none place-items-center [&::-webkit-details-marker]:hidden",
@@ -150,7 +151,7 @@ export function HomeControls() {
               className="absolute inset-x-0 bottom-full mb-2 max-h-48 overflow-y-auto rounded-xl border border-white/15 bg-[#1a191b]/95 px-2 shadow-xl divide-y divide-white/10"
               aria-label="Home members"
             >
-              {removable.map((member) => (
+              {peers.map((member) => (
                 <li
                   key={member.userId}
                   className="flex items-center justify-between gap-2 py-1.5"
@@ -159,12 +160,26 @@ export function HomeControls() {
                   <Button
                     size="sm"
                     variant="ghost"
+                    aria-pressed={voice.mutedParticipants.has(member.userId)}
                     className="text-[#f5eee6] hover:bg-white/10 hover:text-white"
-                    aria-label={`Remove ${member.displayName} from Home`}
-                    onClick={() => setRemoveTarget(member)}
+                    aria-label={`Mute ${member.displayName} for me`}
+                    onClick={() => voice.toggleParticipantMute(member.userId)}
                   >
-                    Remove
+                    {voice.mutedParticipants.has(member.userId)
+                      ? "Unmute"
+                      : "Mute"}
                   </Button>
+                  {isOwner && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-[#f5eee6] hover:bg-white/10 hover:text-white"
+                      aria-label={`Remove ${member.displayName} from Home`}
+                      onClick={() => setRemoveTarget(member)}
+                    >
+                      Remove
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

@@ -496,7 +496,9 @@ function FindSomeone() {
                 user={{ ...user, publicUserId: user.publicUserId ?? user.id }}
                 error={
                   connectState.isError
-                    ? "Couldn’t send the request. Try again."
+                    ? "status" in connectState.error && connectState.error.status === 429
+                      ? "You can send up to 20 friend requests in 24 hours."
+                      : "Couldn’t send the request. Try again."
                     : undefined
                 }
               >

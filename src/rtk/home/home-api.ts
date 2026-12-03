@@ -9,9 +9,11 @@ import {
   normalizeLeaveHomeResult,
 } from "@/lib/normalizers";
 import type {
+  HomeClientEvent,
   HomeConnection,
   HomeInvitation,
   HomeJoinRequest,
+  HomePrivacy,
   HomeState,
   HomeVoiceToken,
   LeaveHomeResult,
@@ -37,6 +39,14 @@ function unwrap(value: unknown, key: string): unknown {
   return value;
 }
 
+function normalizeHomePrivacy(response: unknown): HomePrivacy {
+  const data = unwrap(response, "data");
+  return {
+    hideHomeOnline: isRecord(data) && data.hideHomeOnline === true,
+    allowHomeInvites: !isRecord(data) || data.allowHomeInvites !== false,
+  };
+}
+
 export const homeApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     homeState: builder.query<HomeState | null, void>({
@@ -49,6 +59,39 @@ export const homeApi = baseApi.injectEndpoints({
       transformResponse: (response: unknown) =>
         normalizeHomeConnections(response),
       providesTags: ["HomeConnections"],
+    }),
+    homePrivacy: builder.query<HomePrivacy, void>({
+      query: () => "/home/privacy",
+      transformResponse: normalizeHomePrivacy,
+      providesTags: ["HomePrivacy"],
+    }),
+    updateHomePrivacy: builder.mutation<HomePrivacy, Partial<HomePrivacy>>({
+      query: (body) => ({ url: "/home/privacy", method: "PATCH", body }),
+      transformResponse: normalizeHomePrivacy,
+      invalidatesTags: ["HomePrivacy", "HomeConnections", "HomeOffers"],
+    }),
+    homeOffers: builder.query<
+      {
+        invitations: HomeInvitation[];
+        joinRequests: HomeJoinRequest[];
+      },
+      void
+    >({
+      query: () => "/home/offers",
+      transformResponse: (response: unknown) => {
+        const data = unwrap(response, "data");
+        const invitations = unwrap(data, "invitations");
+        const joinRequests = unwrap(data, "joinRequests");
+        return {
+          invitations: Array.isArray(invitations)
+            ? invitations.map(normalizeHomeInvitation)
+            : [],
+          joinRequests: Array.isArray(joinRequests)
+            ? joinRequests.map(normalizeHomeJoinRequest)
+            : [],
+        };
+      },
+      providesTags: ["HomeOffers"],
     }),
     inviteToHome: builder.mutation<HomeInvitation, InviteToHomeInput>({
       query: (input) => ({
@@ -69,7 +112,7 @@ export const homeApi = baseApi.injectEndpoints({
       // to safe defaults and tag invalidation refetches the rich state.
       transformResponse: (response: unknown) =>
         normalizeHomeState(unwrap(response, "home")),
-      invalidatesTags: ["Home", "HomeConnections"],
+      invalidatesTags: ["Home", "HomeConnections", "HomeOffers"],
     }),
     rejectHomeInvitation: builder.mutation<HomeInvitation, string>({
       query: (id) => ({
@@ -78,7 +121,7 @@ export const homeApi = baseApi.injectEndpoints({
       }),
       transformResponse: (response: unknown) =>
         normalizeHomeInvitation(response),
-      invalidatesTags: ["Home", "HomeConnections"],
+      invalidatesTags: ["Home", "HomeConnections", "HomeOffers"],
     }),
     requestHomeJoin: builder.mutation<HomeJoinRequest, RequestHomeJoinInput>({
       query: (input) => ({
@@ -97,7 +140,7 @@ export const homeApi = baseApi.injectEndpoints({
       }),
       transformResponse: (response: unknown) =>
         normalizeHomeState(unwrap(response, "home")),
-      invalidatesTags: ["Home", "HomeConnections"],
+      invalidatesTags: ["Home", "HomeConnections", "HomeOffers"],
     }),
     rejectHomeJoinRequest: builder.mutation<HomeJoinRequest, string>({
       query: (id) => ({
@@ -106,7 +149,7 @@ export const homeApi = baseApi.injectEndpoints({
       }),
       transformResponse: (response: unknown) =>
         normalizeHomeJoinRequest(response),
-      invalidatesTags: ["Home", "HomeConnections"],
+      invalidatesTags: ["Home", "HomeConnections", "HomeOffers"],
     }),
     leaveHome: builder.mutation<LeaveHomeResult, void>({
       query: () => ({
@@ -134,12 +177,22 @@ export const homeApi = baseApi.injectEndpoints({
       transformResponse: (response: unknown) =>
         normalizeHomeVoiceToken(response),
     }),
+    recordHomeEvent: builder.mutation<void, HomeClientEvent>({
+      query: (event) => ({
+        url: "/home/events",
+        method: "POST",
+        body: { event },
+      }),
+    }),
   }),
 });
 
 export const {
   useHomeStateQuery,
   useHomeConnectionsQuery,
+  useHomePrivacyQuery,
+  useUpdateHomePrivacyMutation,
+  useHomeOffersQuery,
   useInviteToHomeMutation,
   useAcceptHomeInvitationMutation,
   useRejectHomeInvitationMutation,
@@ -149,6 +202,7 @@ export const {
   useLeaveHomeMutation,
   useRemoveHomeMemberMutation,
   useHomeVoiceTokenMutation,
+  useRecordHomeEventMutation,
 } = homeApi;
 
 // Home pushes arrive over the /home socket, but polling stays as the

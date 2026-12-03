@@ -16,8 +16,11 @@ repository's demo assets:
 - CDN reference: https://readyplayerme.github.io/visage/
 
 `male.glb` is displayed for the `male` gender and `female.glb` for the `female` gender.
-Each file is a self-contained glTF binary (~10 MB) with embedded textures, so no
-runtime network requests are required to render the avatar.
+Each file is a self-contained glTF binary with embedded textures. The male
+asset is 7.57 MB and the female asset is 7.48 MB. Both use lossless
+`EXT_meshopt_compression` with the decoder already enabled by `useGLTF`.
+The compressed buffer views decode to the original bytes. Embedded textures
+and the rig and material definitions are preserved.
 
 > Note: the standalone `@readyplayerme/visage` package pins older three /
 > @react-three/fiber / @react-three/drei versions as exact peer dependencies, which

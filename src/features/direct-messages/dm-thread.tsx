@@ -16,11 +16,10 @@ import {
 import { useMarkNotificationsReadMutation } from "@/features/notifications/api";
 import { useDmSocket } from "@/features/direct-messages/use-dm-socket";
 import { type DmErrorPayload } from "@/lib/realtime";
+import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import type { DirectMessage, DmConversationMember } from "@/types/domain";
-
-const DM_MAX_LENGTH = 1000;
 
 export function DmThread({
   conversationId,
@@ -146,7 +145,7 @@ export function DmThread({
   }, [liveCount, conversationId, isLoggedIn, markConversationRead]);
 
   const isValidMessage =
-    message.trim().length > 0 && message.trim().length <= DM_MAX_LENGTH;
+    message.trim().length > 0 && message.length <= CHAT_MESSAGE_MAX_LENGTH;
 
   function scrollToBottom(behavior: ScrollBehavior = "auto") {
     const container = scrollContainerRef.current;
@@ -458,7 +457,7 @@ export function DmThread({
               <textarea
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
-                maxLength={DM_MAX_LENGTH}
+                maxLength={CHAT_MESSAGE_MAX_LENGTH}
                 disabled={
                   !isLoggedIn ||
                   banned ||
@@ -496,7 +495,7 @@ export function DmThread({
               </Button>
             </div>
             <p className="mt-1 text-xs text-ink-subtle">
-              {message.trim().length}/{DM_MAX_LENGTH}
+              {message.length}/{CHAT_MESSAGE_MAX_LENGTH}
             </p>
           </>
         )}
@@ -597,7 +596,7 @@ function errorMessage(code: string): string {
     case "MESSAGE_REQUIRED":
       return "Message cannot be empty.";
     case "MESSAGE_TOO_LONG":
-      return "Message must be 1000 characters or fewer.";
+      return `Message must be ${CHAT_MESSAGE_MAX_LENGTH} characters or fewer.`;
     case "RATE_LIMITED":
       return "You are sending messages too quickly.";
     case "NO_ACK":

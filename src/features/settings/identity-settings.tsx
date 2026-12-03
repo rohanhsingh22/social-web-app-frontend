@@ -12,6 +12,7 @@ import {
   ToliAvatarPicker,
 } from "@/features/toli/toli-avatar-picker";
 import { ToliPicker } from "@/features/toli/toli-picker";
+import { profileErrorMessage } from "@/lib/profile-errors";
 import {
   useCharactersQuery,
   useMyCharacterQuery,
@@ -114,6 +115,7 @@ export function ToliSettings({ active }: { active: boolean }) {
   const [updatePicture] = useUpdateProfilePictureMutation();
   const [toliId, setToliId] = useState<string | null | undefined>();
   const [avatarKey, setAvatarKey] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle",
   );
@@ -154,7 +156,8 @@ export function ToliSettings({ active }: { active: boolean }) {
       setToliId(undefined);
       setAvatarKey(null);
       setStatus("saved");
-    } catch {
+    } catch (failure) {
+      setSaveError(profileErrorMessage(failure));
       setStatus("error");
     }
   }
@@ -220,7 +223,7 @@ export function ToliSettings({ active }: { active: boolean }) {
       )}
       {status === "error" && (
         <p role="alert" className="text-sm text-danger-ink">
-          Couldn’t save your Toli settings. Try again.
+          {saveError ?? "Couldn’t save your Toli settings. Try again."}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-3">

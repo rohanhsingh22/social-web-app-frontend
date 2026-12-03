@@ -2,9 +2,8 @@
 // Engineering targets for a 4-character Home on representative hardware
 // (desktop 60fps / mobile 30fps+). Measured on-device in UAT (Phase 11);
 // the DEV probe warns when a scene exceeds them so regressions surface
-// before release. GLB/texture compression (tasks 1-2) runs as a build-time
-// step once the final Quaternius binaries land — current 10MB RPM fallbacks
-// are bounded by the per-URL cache (each downloads at most once).
+// before release. The shipped GLBs use lossless mesh compression and the
+// per-URL cache shares each decoded model across character instances.
 
 export type PerfSnapshot = {
   fps: number;
@@ -19,7 +18,7 @@ export const HOME_PERF_BUDGETS = {
   minFps: 30,
   /** 4 characters + village set stay well under this in practice. */
   maxDrawCalls: 300,
-  /** Two ~10MB RPM GLBs dominate; village procedural stays small. */
+  /** Character geometry dominates the scene's triangle count. */
   maxTriangles: 800_000,
   maxGeometries: 120,
   maxTextures: 40,

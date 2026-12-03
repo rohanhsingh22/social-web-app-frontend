@@ -6,18 +6,37 @@ import {
   normalizeProfile,
   normalizeToli,
   normalizeTolis,
+  normalizeUser,
 } from "@/lib/normalizers";
-import type { Channel, ChannelMessagePage, Profile, Toli } from "@/types/domain";
+import type {
+  Channel,
+  ChannelMessagePage,
+  Profile,
+  Toli,
+  UserSummary,
+} from "@/types/domain";
 
 export type SelectToliInput = {
   toliId: string | null;
 };
 
+type ToliMemberPage = {
+  members: UserSummary[];
+  nextCursor: string | null;
+  totalCount: number | null;
+};
+
+export type ToliMembersScope = { userId: string; channelId: string };
+
 // The backend wraps payloads as `{ data: { channel } }`. Unwrap recursively
 // (same as channels-api): a single-level unwrap leaves `{ channel }`, which
 // normalizeChannel turns into `id: "unknown"` → null, hiding the room forever.
 function unwrapToliChannelResponse(response: unknown): unknown {
-  if (typeof response !== "object" || response === null || Array.isArray(response)) {
+  if (
+    typeof response !== "object" ||
+    response === null ||
+    Array.isArray(response)
+  ) {
     return response;
   }
 
@@ -56,7 +75,12 @@ export const toliApi = baseApi.injectEndpoints({
         body: input,
       }),
       transformResponse: (response: unknown) => normalizeProfile(response),
-      invalidatesTags: ["AuthSession", "Profile", "ToliChannel", "ToliMessages"],
+      invalidatesTags: [
+        "AuthSession",
+        "Profile",
+        "ToliChannel",
+        "ToliMessages",
+      ],
     }),
     myToliChannel: builder.query<Channel | null, void>({
       query: () => "/channels/toli/mine",
@@ -72,10 +96,10 @@ export const toliApi = baseApi.injectEndpoints({
     }),
     myToliChannelMessages: builder.query<
       ChannelMessagePage,
-      { cursor?: string | null }
+      ToliMembersScope & { cursor?: string | null }
     >({
-      query: ({ cursor }) => {
-        const params = new URLSearchParams({ limit: "50" });
+      query: ({ channelId, cursor }) => {
+        const params = new URLSearchParams({ limit: "50", channelId });
         if (cursor) {
           params.set("cursor", cursor);
         }
@@ -84,6 +108,55 @@ export const toliApi = baseApi.injectEndpoints({
       transformResponse: (response: unknown) =>
         normalizeChannelMessagePage(response),
       providesTags: ["ToliMessages"],
+    }),
+    myToliMembers: builder.infiniteQuery<
+      ToliMemberPage,
+      ToliMembersScope,
+      string | null
+    >({
+      query: ({ queryArg, pageParam }) => ({
+        url: "/channels/toli/mine/members",
+        params: {
+          channelId: queryArg.channelId,
+          cursor: pageParam ?? undefined,
+        },
+      }),
+      transformResponse: (
+        response: {
+          data?: {
+            channelId?: unknown;
+            members?: unknown;
+            nextCursor?: unknown;
+            totalCount?: unknown;
+          };
+        },
+        _meta,
+        { queryArg },
+      ) => {
+        const page = response?.data;
+        if (page?.channelId !== queryArg.channelId) {
+          return { members: [], nextCursor: null, totalCount: null };
+        }
+        return {
+          members: Array.isArray(page.members)
+            ? page.members.map(normalizeUser)
+            : [],
+          nextCursor:
+            typeof page.nextCursor === "string" ? page.nextCursor : null,
+          totalCount:
+            typeof page.totalCount === "number" &&
+            Number.isSafeInteger(page.totalCount) &&
+            page.totalCount >= 0
+              ? page.totalCount
+              : null,
+        };
+      },
+      infiniteQueryOptions: {
+        initialPageParam: null,
+        getNextPageParam: (page) => page.nextCursor ?? undefined,
+      },
+      providesTags: ["ToliChannel"],
+      keepUnusedDataFor: 0,
     }),
   }),
 });
@@ -95,6 +168,7 @@ export const {
   useMyToliChannelQuery,
   useLazyMyToliChannelMessagesQuery,
   useMyToliChannelMessagesQuery,
+  useMyToliMembersInfiniteQuery,
 } = toliApi;
 
 export function useTolis() {
@@ -105,12 +179,16 @@ export function useMyToliChannel(enabled: boolean) {
   return useMyToliChannelQuery(enabled ? undefined : skipToken);
 }
 
+export function useMyToliMembers(scope: ToliMembersScope | null) {
+  return useMyToliMembersInfiniteQuery(scope ?? skipToken);
+}
+
 export function useMyToliChannelMessages(
   cursor: string | null | undefined,
-  enabled: boolean,
+  scope: ToliMembersScope | null,
 ) {
   return useMyToliChannelMessagesQuery(
-    enabled ? { cursor: cursor ?? null } : skipToken,
+    scope ? { ...scope, cursor: cursor ?? null } : skipToken,
     // Same stale-cache reason as useChannelMessages: refetch latest page on
     // mount so returning to the Toli room shows new messages.
     { refetchOnMountOrArgChange: true },
