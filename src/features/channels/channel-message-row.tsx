@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Ellipsis, Flag, Plus, ShieldCheck } from "lucide-react";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { UserAvatar } from "@/components/common/user-avatar";
@@ -98,7 +99,9 @@ export function ChannelMessageRow({
           )
         }
         trigger={
-          <button
+          <Button
+            variant="plain"
+            size="none"
             type="button"
             className={cn(
               "grid size-9 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
@@ -112,7 +115,7 @@ export function ChannelMessageRow({
             ) : (
               <UserAvatar user={sender} size={36} />
             )}
-          </button>
+          </Button>
         }
       >
         {onReport && (

@@ -13,6 +13,7 @@ import {
   Pencil,
   Settings2,
   UserRound,
+  UsersRound,
 } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CharacterAvatar } from "@/components/character/avatar";
@@ -33,7 +34,9 @@ import { useAuthSession } from "@/features/auth/api";
 import { useMyProfile, usePublicProfile } from "@/features/profile/api";
 import { ProfileActions } from "@/features/profile/profile-actions";
 import { ProfileEditDialog } from "@/features/profile/profile-edit-dialog";
+import { ProfileVisitors } from "@/features/profile/profile-visitors";
 import {
+  formatBirthday,
   formatMonthYear,
   PROFILE_ACTION,
 } from "@/features/profile/profile-presentation";
@@ -46,28 +49,8 @@ const sections = [
   { id: "about", label: "About", icon: CircleUserRound },
   { id: "thoughts", label: "Thoughts", icon: MessageSquare },
   { id: "avatar", label: "Character", icon: Aperture },
+  { id: "visitors", label: "Profile visits", icon: UsersRound },
 ] as const;
-
-function formatDateOnly(value: string | undefined): string | null {
-  if (!value) {
-    return null;
-  }
-  // Backend sends ISO (dob is a DATE column). Parse as UTC date-only so the
-  // day never shifts with the viewer's timezone.
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  if (!match) {
-    return null;
-  }
-  const formatted = new Date(
-    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
-  ).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-  return formatted || null;
-}
 
 function ProfileId({ id }: { id: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
@@ -255,10 +238,10 @@ function ProfileAbout({
 }) {
   const location = [profile.city, profile.region].filter(Boolean).join(", ");
   const joined = formatMonthYear(profile.createdAt);
-  const birthday = isOwn ? formatDateOnly(profile.dob) : null;
+  const birthday = formatBirthday(profile, isOwn);
   const details = [
     { label: "Location", value: location, icon: MapPin },
-    { label: "Date of birth", value: birthday, icon: CalendarDays },
+    { label: "Birthday", value: birthday, icon: CalendarDays },
     { label: "Age group", value: profile.ageGroup, icon: UserRound },
     { label: "Gender", value: profile.gender, icon: UserRound },
     { label: "Joined", value: joined, icon: CalendarDays },
@@ -353,7 +336,7 @@ function ProfileContent({
   const [params] = useSearchParams();
   const scrollRef = useRef<HTMLDivElement>(null);
   const availableSections = sections.filter(
-    ({ id }) => id !== "avatar" || isOwn || profile.characterConfig,
+    ({ id }) => (id !== "visitors" || isOwn) && (id !== "avatar" || isOwn || profile.characterConfig),
   );
   const selected =
     availableSections.find(({ id }) => id === params.get("section")) ??
@@ -423,6 +406,7 @@ function ProfileContent({
                 isOwn={isOwn}
               />
             )}
+            {selected.id === "visitors" && isOwn && <ProfileVisitors />}
             {selected.id === "avatar" && (
               <SettingsPanel
                 title="3D preview"

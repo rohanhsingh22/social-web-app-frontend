@@ -176,6 +176,10 @@ export function normalizeProfile(value: unknown): Profile {
     toliId: asOptionalString(profile.toliId ?? profile.toli_id) ?? null,
     bio: asString(profile.bio, ""),
     dob: asString(profile.dob ?? profile.dateOfBirth ?? profile.date_of_birth, ""),
+    birthday: isRecord(profile.birthday) &&
+      Number.isInteger(profile.birthday.day) && Number.isInteger(profile.birthday.month)
+      ? { day: Number(profile.birthday.day), month: Number(profile.birthday.month) }
+      : undefined,
     ageGroup: asString(profile.ageGroup ?? profile.age_group, ""),
     region: asString(profile.region, ""),
     city: asString(profile.city, ""),
@@ -362,6 +366,7 @@ export function normalizeThought(value: unknown): Thought {
       : "active",
     createdAt: asString(record.createdAt ?? record.created_at, ""),
     author: normalizeThoughtAuthor(record.author),
+    audience: record.audience === "connections" ? "connections" : "public",
     counts: normalizeThoughtCounts(record.counts),
     viewer: normalizeThoughtViewer(record.viewer),
   };

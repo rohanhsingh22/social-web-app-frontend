@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import {
   ChevronRight,
   MessageSquare,
@@ -97,7 +98,9 @@ export function NotificationRow({
   );
 
   return canNavigate || unread ? (
-    <button
+    <Button
+      variant="plain"
+      size="none"
       type="button"
       onClick={onClick}
       className={cn(
@@ -107,7 +110,7 @@ export function NotificationRow({
     >
       {content}
       {!canNavigate && <span className="sr-only">. Mark as read</span>}
-    </button>
+    </Button>
   ) : (
     <div className={rowClass}>{content}</div>
   );

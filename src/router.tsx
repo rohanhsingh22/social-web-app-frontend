@@ -14,6 +14,7 @@ import ProfilePage from "@/pages/profile-page";
 import SettingsPage from "@/pages/settings-page";
 import ThoughtThreadPage from "@/pages/thought-thread-page";
 import ThoughtsPage from "@/pages/thoughts-page";
+import YourDataPage from "@/pages/your-data-page";
 
 export function AppRoutes() {
   return (
@@ -28,6 +29,11 @@ export function AppRoutes() {
       <Route path="/channels/:slug" element={<ChannelPage />} />
       <Route path="/auth/callback/success" element={<AuthCallbackSuccessPage />} />
       <Route path="/settings" element={<SettingsPage />} />
+      <Route path="/your-data" element={<YourDataPage />} />
+      <Route path="/privacy" element={<YourDataPage />} />
+      <Route path="/terms" element={<YourDataPage />} />
+      <Route path="/community-guidelines" element={<YourDataPage />} />
+      <Route path="/cookies" element={<YourDataPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/profile" element={<ProfilePage />} />

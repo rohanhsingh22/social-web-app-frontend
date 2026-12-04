@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useId, useRef } from "react";
 import { AudioLines, ChevronDown, Crown, Mic, MicOff } from "lucide-react";
 import { UserAvatar } from "@/components/common/user-avatar";
@@ -73,7 +74,9 @@ export function HomeCharacterLabel({
         collapse();
       }}
     >
-      <button
+      <Button
+        variant="plain"
+        size="none"
         ref={triggerRef}
         type="button"
         onClick={() => onToggle(member.userId)}
@@ -123,7 +126,7 @@ export function HomeCharacterLabel({
           )}
           aria-hidden
         />
-      </button>
+      </Button>
       <div
         id={detailsId}
         ref={detailsRef}

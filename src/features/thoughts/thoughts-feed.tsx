@@ -296,9 +296,9 @@ export function ThoughtsFeed() {
     cursor,
   ]);
 
-  async function postThought(body: string) {
+  async function postThought(body: string, audience: "public" | "connections") {
     if (postState.isLoading) return;
-    const result = await createThought({ body });
+    const result = await createThought({ body, audience });
     if ("error" in result) return;
     setDraft("");
     setComposerOpen(false);

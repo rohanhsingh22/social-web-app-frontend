@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import type { ReactElement, ReactNode, Ref } from "react";
 import { UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -118,7 +119,9 @@ export function ProfileAvatar({
       toliName={toliName}
       avatarFallback={fallback === "icon" ? fallback : undefined}
       trigger={
-        <button
+        <Button
+          variant="plain"
+          size="none"
           ref={triggerRef}
           type="button"
           aria-label={`Profile actions for ${user.displayName || user.username || "Unknown user"}`}
@@ -128,7 +131,7 @@ export function ProfileAvatar({
           )}
         >
           {avatar}
-        </button>
+        </Button>
       }
     >
       {children}

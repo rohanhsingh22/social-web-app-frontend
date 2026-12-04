@@ -48,6 +48,7 @@ function normalizeHomePrivacy(response: unknown): HomePrivacy {
   return {
     hideHomeOnline: isRecord(data) && data.hideHomeOnline === true,
     allowHomeInvites: !isRecord(data) || data.allowHomeInvites !== false,
+    homeInvitesConnectionsOnly: isRecord(data) && data.homeInvitesConnectionsOnly === true,
   };
 }
 
@@ -213,6 +214,7 @@ export const {
   useHomeStateQuery,
   useHomeConnectionsQuery,
   useHomePrivacyQuery,
+  useLazyHomePrivacyQuery,
   useUpdateHomePrivacyMutation,
   useHomeOffersQuery,
   useInviteToHomeMutation,

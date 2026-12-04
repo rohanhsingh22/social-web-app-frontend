@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Canvas } from "@react-three/fiber";
 import { Suspense } from "react";
 import { CharacterRenderer } from "@/components/character/CharacterRenderer";
@@ -36,7 +37,9 @@ export function CharacterPicker({
         const active = selectedId === c.id;
         const pending = pendingId === c.id;
         return (
-          <button
+          <Button
+            variant="plain"
+            size="none"
             key={c.id}
             type="button"
             aria-pressed={active}
@@ -81,7 +84,7 @@ export function CharacterPicker({
                 {pending ? "Saving…" : active ? "Selected" : "Select"}
               </span>
             </div>
-          </button>
+          </Button>
         );
       })}
     </div>

@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
+  ArrowDown,
   Info,
   LogIn,
   Menu,
@@ -8,7 +9,7 @@ import {
   SendHorizonal,
   Users,
 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { LockedPanel } from "@/components/common/locked-panel";
 import { EmptyState } from "@/components/common/empty-state";
@@ -44,6 +45,7 @@ import { channelColor } from "@/lib/channel-colors";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Sheet,
   SheetContent,
@@ -120,12 +122,14 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     visibilityKey?: string;
     older: ChannelMessage[];
     live: ChannelMessage[];
+    unreadMessageIds: string[];
     cursor: string | null;
     hasPaged: boolean;
     formerToliSenders: Set<string>;
   }>({
     older: [],
     live: [],
+    unreadMessageIds: [],
     cursor: null,
     hasPaged: false,
     formerToliSenders: new Set(),
@@ -235,6 +239,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       visibilityKey,
       older: [],
       live: [],
+      unreadMessageIds: [],
       cursor: initialPageInfo.nextCursor,
       hasPaged: false,
       formerToliSenders: scopeChanged
@@ -262,6 +267,13 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
         new Map(loadedMessages.map((item) => [item.id, item])).values(),
       ).filter((item) => !messageState.formerToliSenders.has(item.sender.id));
   const liveMessageIds = new Set(messageState.live.map((item) => item.id));
+  const unreadIds = new Set(messageState.unreadMessageIds);
+  const unreadCount = unreadIds.size > 0
+    ? visibleMessages.filter((item) => unreadIds.has(item.id)).length
+    : 0;
+  const unreadLabel = unreadCount === 1
+    ? "1 new message"
+    : `${unreadCount > 10 ? "10+" : unreadCount} new messages`;
   const nextCursor = messageState.cursor;
 
   const [loadOlder, loadOlderResult] = useLazyChannelMessagesQuery();
@@ -292,16 +304,19 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       !channelQuery.isError &&
       !publicActiveChannel;
 
-  function scrollToBottom(behavior: ScrollBehavior = "auto") {
+  function scrollToBottom() {
     const container = scrollContainerRef.current;
     if (!container) {
       return;
     }
-    container.scrollTo({
-      top: container.scrollHeight,
-      behavior,
-    });
+    container.scrollTop = container.scrollHeight;
     isPinnedToBottomRef.current = true;
+  }
+
+  function jumpToNewMessages() {
+    scrollContainerRef.current?.focus({ preventScroll: true });
+    scrollToBottom();
+    setMessageState((current) => ({ ...current, unreadMessageIds: [] }));
   }
 
   useEffect(() => {
@@ -317,6 +332,13 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       const distanceFromBottom =
         container.scrollHeight - container.scrollTop - container.clientHeight;
       isPinnedToBottomRef.current = distanceFromBottom < 40;
+      if (isPinnedToBottomRef.current) {
+        setMessageState((current) =>
+          current.unreadMessageIds.length > 0
+            ? { ...current, unreadMessageIds: [] }
+            : current,
+        );
+      }
     };
     const resizeObserver = new ResizeObserver(() => {
       const nextWidth = container.clientWidth;
@@ -333,12 +355,12 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       container.removeEventListener("scroll", onScroll);
       resizeObserver.disconnect();
     };
-  }, []);
+  }, [activeChannel?.id, viewerId]);
 
   useEffect(() => {
     hasAutoScrolledRef.current = false;
     isPinnedToBottomRef.current = true;
-  }, [activeChannel?.id]);
+  }, [activeChannel?.id, viewerId]);
 
   useEffect(() => {
     if (!activeChannel?.id || messagesQuery.isLoading) {
@@ -349,12 +371,11 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       hasAutoScrolledRef.current = true;
       scrollToBottom();
     }
-  }, [activeChannel?.id, messagesQuery.isLoading]);
+  }, [activeChannel?.id, messagesQuery.isLoading, viewerId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (messageState.live.length > 0 && isPinnedToBottomRef.current) {
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-      scrollToBottom(reduceMotion.matches ? "auto" : "smooth");
+      scrollToBottom();
     }
   }, [messageState.live]);
 
@@ -371,12 +392,20 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     {
       onMessage: (incoming) => {
         if (initialMessages.some((item) => item.id === incoming.id)) return;
+        const unread = !isPinnedToBottomRef.current && incoming.sender.id !== viewerId;
         setMessageState((current) =>
           current.channelId !== incoming.channelId ||
+          current.viewerId !== viewerId ||
           current.older.some((item) => item.id === incoming.id) ||
           current.live.some((item) => item.id === incoming.id)
             ? current
-            : { ...current, live: [...current.live, incoming] },
+            : {
+                ...current,
+                live: [...current.live, incoming],
+                unreadMessageIds: unread
+                  ? [...current.unreadMessageIds, incoming.id]
+                  : current.unreadMessageIds,
+              },
         );
       },
       onToliMembership: ({ channelId, userId, member }) => {
@@ -632,6 +661,9 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
           <div
             ref={scrollContainerRef}
+            role="region"
+            aria-label="Channel messages"
+            tabIndex={-1}
             className={cn(
               CHAT_GUTTER,
               "chat-scrollbar min-h-0 overflow-y-auto overscroll-contain py-5",
@@ -788,9 +820,24 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
           <footer
             className={cn(
               CHAT_GUTTER,
-              "channel-chat-footer border-t py-2.5 sm:py-3",
+              "channel-chat-footer relative border-t py-2.5 sm:py-3",
             )}
           >
+            <span role="status" className="sr-only">{unreadCount > 0 ? unreadLabel : ""}</span>
+            {unreadCount > 0 && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={jumpToNewMessages}
+                  className="pointer-events-auto h-8 min-h-8 gap-1.5 rounded-full px-2.5 text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:min-h-11"
+                >
+                  {unreadLabel}
+                  <ArrowDown className="size-3.5" aria-hidden />
+                </Button>
+              </div>
+            )}
             <div className={CHAT_COLUMN}>
               {isLoggedIn ? (
                 <>
@@ -803,7 +850,8 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                     retryAfterMs={sendState.retryAfterMs}
                   />
                   <div className="channel-composer flex items-end gap-1.5 rounded-[1.25rem] border p-1.5 sm:gap-3">
-                    <textarea
+                    <Textarea
+                      variant="plain"
                       aria-label="Message"
                       aria-describedby="channel-message-length"
                       value={message}
@@ -818,7 +866,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                             ? "Your account is muted"
                             : "Type a message…"
                       }
-                      className="min-h-10 max-h-28 min-w-0 flex-1 resize-none overflow-y-auto rounded-xl px-2.5 py-2.5 text-base leading-5 text-ink outline-none placeholder:text-ink-subtle sm:text-sm [field-sizing:content]"
+                      className="min-h-9 max-h-28 flex-1 resize-none overflow-y-auto rounded-lg outline-none [field-sizing:content]"
                     />
                     <span
                       id="channel-message-length"
@@ -904,7 +952,9 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
               {isLoggedIn && myToliChannelQuery.data && (
                 <section className="border-t border-line pt-4">
                   <h3 className="text-sm font-semibold text-ink">My Toli</h3>
-                  <button
+                  <Button
+                    variant="plain"
+                    size="none"
                     type="button"
                     onClick={() =>
                       navigate(`/channels/${myToliChannelQuery.data?.slug}`)
@@ -921,7 +971,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                         "Toli"
                       }
                     />
-                  </button>
+                  </Button>
                 </section>
               )}
             </div>

@@ -221,6 +221,7 @@ export type ProfilePictureState = ProfilePicture & {
 export type Profile = UserSummary & {
   bio?: string;
   dob?: string;
+  birthday?: { day: number; month: number };
   ageGroup?: string;
   region?: string;
   city?: string;
@@ -284,12 +285,15 @@ export type ThoughtViewerState = {
 export type Thought = {
   id: string;
   body: string;
+  audience?: ThoughtAudience;
   status: "active" | "deleted" | "hidden" | "flagged";
   createdAt: string;
   author: ThoughtAuthor;
   counts: ThoughtCounts;
   viewer: ThoughtViewerState;
 };
+
+export type ThoughtAudience = "public" | "connections";
 
 export type ThoughtPage = {
   thoughts: Thought[];
@@ -410,6 +414,7 @@ export type HomeConnection = {
 export type HomePrivacy = {
   hideHomeOnline: boolean;
   allowHomeInvites: boolean;
+  homeInvitesConnectionsOnly: boolean;
 };
 
 export type HomeInvitationStatus =

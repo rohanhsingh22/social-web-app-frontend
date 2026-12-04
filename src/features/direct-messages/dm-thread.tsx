@@ -20,6 +20,7 @@ import { type DmErrorPayload } from "@/lib/realtime";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import type { DirectMessage, DmConversationMember } from "@/types/domain";
 
 export function DmThread({
@@ -292,14 +293,15 @@ export function DmThread({
     return (
       <div className="flex h-full min-h-0 flex-col">
         <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             type="button"
             onClick={() => navigate("/messages")}
-            className="rounded-lg p-1 text-ink-muted hover:bg-surface-hover hover:text-ink"
             aria-label="Back to conversations"
           >
             ←
-          </button>
+          </Button>
           <span className="font-semibold text-ink">{title}</span>
         </header>
         <div className="flex-1 overflow-y-auto p-6">
@@ -326,14 +328,16 @@ export function DmThread({
     <div className="flex h-full min-h-0 flex-col">
       {/* Header */}
       <header className="channel-chat-header flex items-center gap-3 border-b px-4 py-3">
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
           type="button"
           onClick={() => navigate("/messages")}
-          className="rounded-lg p-1 text-ink-muted hover:bg-surface-hover hover:text-ink lg:hidden"
+          className="lg:hidden"
           aria-label="Back to conversations"
         >
           ←
-        </button>
+        </Button>
         <ProfileAvatar
           user={
             otherProfile ?? {
@@ -456,7 +460,8 @@ export function DmThread({
               </div>
             ) : null}
             <div className="flex items-end gap-2">
-              <textarea
+              <Textarea
+                aria-label="Message"
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
                 maxLength={CHAT_MESSAGE_MAX_LENGTH}
@@ -477,7 +482,7 @@ export function DmThread({
                         ? "Connecting..."
                         : "Type a message (max 1000)"
                 }
-                className="min-h-11 flex-1 resize-none rounded-xl border border-line bg-surface-muted px-3 py-3 text-sm text-ink placeholder:text-ink-subtle"
+                className="min-h-9 max-h-28 flex-1 resize-none [field-sizing:content] pointer-coarse:min-h-11"
               />
               <Button
                 type="button"
@@ -563,7 +568,9 @@ function DmMessageRow({
       </div>
 
       {!isOwn ? (
-        <button
+        <Button
+          variant="plain"
+          size="none"
           type="button"
           onClick={onReport}
           title="Report this message"
@@ -571,7 +578,7 @@ function DmMessageRow({
           className="h-fit shrink-0 self-center rounded-full p-1.5 text-ink-subtle opacity-0 transition-opacity hover:bg-surface-hover hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
         >
           <Flag className="h-3.5 w-3.5" aria-hidden />
-        </button>
+        </Button>
       ) : null}
     </article>
   );

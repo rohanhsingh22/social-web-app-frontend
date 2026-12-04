@@ -65,7 +65,9 @@ export function ThemeControls() {
             const active = theme.accent === accent.value;
 
             return (
-              <button
+              <Button
+                variant="plain"
+                size="none"
                 key={accent.value}
                 type="button"
                 onClick={() => handleAccentChange(accent.value)}
@@ -87,7 +89,7 @@ export function ThemeControls() {
                 <span className="text-sm font-medium text-ink-muted">
                   {accent.label}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>

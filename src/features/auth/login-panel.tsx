@@ -26,8 +26,8 @@ function LoginOptions() {
     return (
       <div className="grid gap-3" role="status">
         <span className="sr-only">Loading sign-in options</span>
-        <Skeleton className="h-13 rounded-2xl" />
-        <Skeleton className="h-13 rounded-2xl" />
+        <Skeleton className="h-11 rounded-lg" />
+        <Skeleton className="h-11 rounded-lg" />
       </div>
     );
   }
@@ -119,15 +119,16 @@ export function LoginPanel() {
                 {authQuery.isLoading || authQuery.data ? (
                   <div className="grid gap-3" role="status">
                     <span className="sr-only">Checking your session</span>
-                    <Skeleton className="h-13 rounded-2xl" />
-                    <Skeleton className="h-13 rounded-2xl" />
+                    <Skeleton className="h-11 rounded-lg" />
+                    <Skeleton className="h-11 rounded-lg" />
                   </div>
                 ) : (
                   <LoginOptions />
                 )}
               </div>
               <p className="mt-4 max-w-[40ch] text-xs leading-relaxed text-ink-muted">
-                By signing in, you agree to our Terms of Service and Privacy Policy.
+                Read our <Link to="/terms" className="underline">Terms of Service</Link> and{" "}
+                <Link to="/privacy" className="underline">Privacy Policy</Link>.
               </p>
               <div className="mt-6 border-t border-line pt-4 sm:mt-8 sm:pt-5">
                 <Link

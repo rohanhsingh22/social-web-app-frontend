@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LockedPanel } from "@/components/common/locked-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -384,6 +384,11 @@ export function OnboardingPage() {
             </div>
 
             <div className="shrink-0 border-t border-line bg-surface px-5 pt-3 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))]">
+              <p className="mb-2 text-xs text-ink-muted">
+                <Link className="underline" to="/privacy">Privacy Policy</Link>
+                {" · "}
+                <Link className="underline" to="/community-guidelines">Community Guidelines</Link>
+              </p>
               {saveError && (
                 <p role="alert" className="mb-2 text-sm text-danger-ink">{saveError}</p>
               )}

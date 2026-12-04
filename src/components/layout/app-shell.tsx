@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -163,7 +164,9 @@ export function AppShell({
             <div className="relative shrink-0">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
+                  <Button
+                    variant="plain"
+                    size="none"
                     type="button"
                     aria-label={sidebarAction}
                     aria-expanded={!collapsed}
@@ -179,7 +182,7 @@ export function AppShell({
                     ) : (
                       <PanelLeftClose size={17} aria-hidden />
                     )}
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent
                   side={collapsed ? "right" : "bottom"}

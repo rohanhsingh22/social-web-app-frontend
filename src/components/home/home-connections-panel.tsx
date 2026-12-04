@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { HomeInviteAudience } from "./home-invite-audience";
 import { formatPresence } from "@/lib/format-presence";
 import { ChevronDown, LogIn, Plus, Shield, Users } from "lucide-react";
 import { PersonRow } from "@/components/common/person-row";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHomePrivacyQuery, useUpdateHomePrivacyMutation } from "@/features/home/api";
 import { homeErrorMessage } from "@/features/home/home-errors";
@@ -63,7 +65,9 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
         id="home-connections-title"
         className={homePanelHeaderClass}
       >
-        <button
+        <Button
+          variant="plain"
+          size="none"
           type="button"
           aria-expanded={expanded}
           aria-controls="home-connections-list"
@@ -83,7 +87,7 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
             className={`ml-auto size-3.5 text-[#ffd09b] motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
             aria-hidden
           />
-        </button>
+        </Button>
       </h2>
       <div
         id="home-connections-list"
@@ -166,7 +170,9 @@ function HomePrivacySection() {
   return (
     <div className="border-t border-[#f0c68f]/20">
       <h3>
-        <button
+        <Button
+          variant="plain"
+          size="none"
           type="button"
           aria-expanded={expanded}
           aria-controls="home-privacy-options"
@@ -181,7 +187,7 @@ function HomePrivacySection() {
                 {data.hideHomeOnline ? "Status hidden" : "Status visible"}
                 {" · "}
                 <span className="whitespace-nowrap">
-                  {data.allowHomeInvites ? "Invites on" : "Invites off"}
+                  {!data.allowHomeInvites ? "Invites off" : data.homeInvitesConnectionsOnly ? "Connections only" : "Invites on"}
                 </span>
               </span>
             )}
@@ -190,7 +196,7 @@ function HomePrivacySection() {
             className={`ml-auto size-3.5 text-[#ffd09b] motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
             aria-hidden
           />
-        </button>
+        </Button>
       </h3>
       <div id="home-privacy-options" hidden={!expanded} className="border-t border-[#f0c68f]/20">
         {data ? (
@@ -204,11 +210,7 @@ function HomePrivacySection() {
               checked={data.hideHomeOnline}
               onChange={(hideHomeOnline) => void changePrivacy({ hideHomeOnline })}
             />
-            <PrivacyOption
-              label="Block Home invites"
-              checked={!data.allowHomeInvites}
-              onChange={(blocked) => void changePrivacy({ allowHomeInvites: !blocked })}
-            />
+            <HomeInviteAudience privacy={data} onChange={(value) => void changePrivacy(value)} />
           </fieldset>
         ) : isError ? (
           <div className="px-3 py-2 text-xs text-[#ded3cc]" role="alert">
@@ -238,11 +240,9 @@ function PrivacyOption({ label, checked, onChange }: {
   return (
     <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 px-3 text-xs text-[#f5eee6] hover:bg-white/5 has-disabled:cursor-wait pointer-coarse:min-h-11">
       {label}
-      <input
-        type="checkbox"
+      <Checkbox
         checked={checked}
         onChange={(event) => onChange(event.currentTarget.checked)}
-        className="size-4 shrink-0 cursor-pointer accent-[#ffc37a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffc37a] disabled:cursor-wait"
       />
     </label>
   );
