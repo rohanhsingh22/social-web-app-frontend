@@ -1,0 +1,185 @@
+.home-lobby {
+  --lobby-ink: #f3f1e8;
+  --lobby-amber: #ffd08e;
+  --lobby-chrome: #14201e;
+  display: grid;
+  min-height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--lobby-ink);
+  background: var(--lobby-chrome);
+}
+
+.home-lobby-stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 27rem;
+  flex-direction: column;
+  align-items: start;
+  justify-content: space-between;
+  gap: 4rem;
+  background: linear-gradient(#293e3b 0%, #677971 42%, #b98e65 56%, #344744 57%, #1b2e2c 100%);
+}
+
+.home-lobby[data-social] .home-lobby-stage {
+  min-height: clamp(27rem, 70dvh, 42rem);
+}
+
+.home-lobby-header {
+  position: absolute;
+  z-index: 10;
+  top: clamp(0.75rem, 2.4vw, 1.5rem);
+  left: clamp(0.75rem, 2.4vw, 1.5rem);
+  display: flex;
+  width: min(24rem, calc(100% - 1.5rem));
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1rem 0.95rem 1.15rem;
+  overflow: hidden;
+  border: 1px solid #f0e4c430;
+  border-radius: 0.9rem;
+  background: linear-gradient(115deg, #182623f2 0%, #182623e8 72%, #35433bdc 100%);
+  box-shadow: 0 1rem 2.5rem #0b141277, inset 0 1px #ffffff0d;
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  pointer-events: none;
+  animation: home-banner-enter 280ms ease-out both;
+}
+
+.home-lobby-header::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, #ffe0a2, #ca9564);
+  content: "";
+}
+
+.home-lobby-header h1 {
+  max-width: 18rem;
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.home-lobby-header p {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  color: #c5d0c8;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+@keyframes home-banner-enter {
+  from { opacity: 0; transform: translateY(-0.35rem) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 640px) {
+  .home-lobby-header {
+    gap: 0.5rem;
+    padding: 0.8rem 0.7rem 0.75rem 0.95rem;
+  }
+
+  .home-lobby-header h1 { max-width: 40vw; }
+
+  .home-lobby-header p { font-size: 0.625rem; }
+}
+
+.home-lobby-dot {
+  width: 0.46rem;
+  height: 0.46rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--lobby-amber);
+}
+
+.home-lobby-customize {
+  flex: none;
+  min-height: 2rem;
+  padding-inline: 0.65rem;
+  border: 1px solid #e3e9ce40;
+  border-radius: 0.5rem;
+  color: var(--lobby-ink);
+  background: #ffffff0a;
+  font-size: 0.75rem;
+  pointer-events: auto;
+}
+
+.home-lobby-customize:hover {
+  color: white;
+  background: #314744;
+}
+
+.home-lobby-voice {
+  position: absolute;
+  z-index: 10;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+  background: linear-gradient(0deg, #101a19bb, transparent);
+  pointer-events: none;
+}
+
+.home-lobby-notice {
+  position: relative;
+  z-index: 10;
+  width: min(23rem, calc(100% - 1.5rem));
+  margin: clamp(0.75rem, 2.8vw, 2.25rem);
+  padding: clamp(0.875rem, 2vw, 1.35rem);
+  border: 1px solid #e8d7ab4d;
+  border-radius: 0.75rem;
+  color: var(--lobby-ink);
+  background: #152321f2;
+  box-shadow: 0 1rem 2.5rem #0f171956;
+}
+
+.home-lobby-notice h2 {
+  font-size: clamp(1.14rem, 2.3vw, 1.5rem);
+  letter-spacing: -0.025em;
+}
+
+.home-lobby-notice p {
+  margin-top: 0.45rem;
+  color: #d8e3da;
+  font-size: 0.875rem;
+}
+
+.home-lobby-action {
+  margin-top: 0.9rem;
+  border-radius: 0.5rem;
+  color: #292017;
+  background: var(--lobby-amber);
+}
+
+.home-lobby-action:hover { background: #ffe3b8; }
+.home-lobby :is(.home-lobby-action, .home-lobby-customize):focus-visible {
+  outline: 2px solid var(--lobby-amber);
+  outline-offset: 3px;
+}
+
+.home-lobby-social {
+  min-width: 0;
+  padding: 0.75rem;
+  border-top: 1px solid #d7e2c92e;
+  background: #192724;
+}
+
+@media (min-width: 72rem) {
+  .home-lobby[data-social] {
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr) 15.5rem;
+  }
+
+  .home-lobby-social {
+    min-height: 0;
+    padding: 1rem;
+    overflow: auto;
+    border-top: 0;
+    border-left: 1px solid #d7e2c92e;
+  }
+}

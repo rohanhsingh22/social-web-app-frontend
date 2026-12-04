@@ -4,28 +4,36 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-[color,background-color,border-color,transform,box-shadow] duration-150 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-sm hover:bg-brand-hover",
+          "bg-primary text-primary-foreground hover:bg-brand-hover",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:opacity-90",
         outline:
-          "border border-line bg-surface text-ink shadow-sm hover:bg-surface-hover",
+          "border border-line-strong bg-surface text-ink hover:bg-surface-hover",
         secondary:
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-surface-hover",
         ghost: "text-ink-muted hover:bg-surface-hover hover:text-ink",
         link: "text-brand-ink underline-offset-4 hover:underline",
+        plain: "",
       },
       size: {
-        default: "h-11 min-h-[44px] px-4 py-2",
-        sm: "h-9 min-h-[36px] rounded-xl px-3 text-xs",
-        lg: "h-12 min-h-[48px] rounded-xl px-6 text-base",
-        icon: "h-11 w-11 min-h-[44px] min-w-[44px]",
+        default: "h-9 min-h-9 px-3 text-sm pointer-coarse:min-h-11",
+        sm: "h-8 min-h-8 px-2.5 text-xs pointer-coarse:min-h-11",
+        lg: "h-11 min-h-11 px-5 text-base",
+        icon: "size-9 min-h-9 min-w-9 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        none: "",
       },
     },
+    compoundVariants: [
+      {
+        size: ["default", "sm", "lg", "icon"],
+        className: "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-semibold transition-colors motion-reduce:transition-none",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",

@@ -4,16 +4,18 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   --radius: 0.75rem;
+  --font-display: "Bahnschrift", "Aptos Display", "Segoe UI", system-ui, sans-serif;
 
-  --background: #f6f7fb;
+  --background: #eef1f7;
   --surface: #ffffff;
-  --surface-muted: #f1f3f9;
-  --surface-hover: #e9edf5;
+  --surface-muted: #f4f6fb;
+  --surface-hover: #e7eaf4;
 
   --ink: #1a1c2e;
   --ink-muted: #4b5063;
-  --ink-subtle: #7a8091;
+  --ink-subtle: #656d83;
 
   --line: #e4e7f0;
   --line-strong: #cdd3e0;
@@ -115,17 +117,18 @@
 }
 
 .dark {
-  --background: #0e1018;
-  --surface: #161927;
-  --surface-muted: #1f2334;
-  --surface-hover: #272c40;
+  color-scheme: dark;
+  --background: #101422;
+  --surface: #171d2e;
+  --surface-muted: #20273b;
+  --surface-hover: #28324b;
 
-  --ink: #f3f4fb;
-  --ink-muted: #9aa1b8;
-  --ink-subtle: #6b7187;
+  --ink: #f2f3fb;
+  --ink-muted: #b3bdd7;
+  --ink-subtle: #919bb7;
 
-  --line: #272c40;
-  --line-strong: #343a52;
+  --line: #2a344d;
+  --line-strong: #414d6a;
 
   --brand: #ff5279;
   --brand-hover: #ff6f8f;
@@ -270,6 +273,10 @@
 }
 
 @layer base {
+  h1, h2 {
+    font-family: var(--font-display);
+  }
+
   * {
     border-color: var(--line);
   }
@@ -333,28 +340,30 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--ink);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Aptos", "Segoe UI Variable", system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
-}
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
 
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-[role="button"]:focus-visible {
-  outline: 3px solid var(--ring);
-  outline-offset: 2px;
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 .chat-scrollbar {

@@ -1,22 +1,38 @@
 import type { HomeWorldTheme } from "./home-world-types";
+import { DEFAULT_HIROTOLI_WORLD } from "./home-default-theme";
+import { hangarLighting, type HomeDisplayPreferences } from "./home-display-preferences";
 
 // Lighting driven entirely by theme (spec §13). The village sun is warm
 // daylight; legacy themes keep their stage looks. UI light/dark mode never
 // reaches here (spec §19).
-export function HomeLighting({ theme }: { theme: HomeWorldTheme }) {
+export function HomeLighting({
+  theme,
+  shadows,
+  hangarLighting: lighting,
+}: {
+  theme: HomeWorldTheme;
+  shadows: boolean;
+  hangarLighting: HomeDisplayPreferences["lighting"];
+}) {
   const dir = theme.lighting.directional;
   const light = theme.id.includes("light");
   const village = theme.id === "hirotoli-village";
-  const rooftop = theme.id === "hirotoli-rooftop";
-  const hemiSky = rooftop
-    ? "#b6c7e2"
+  const hangar = theme.id === DEFAULT_HIROTOLI_WORLD.id;
+  const preset = hangarLighting[lighting];
+  const defaultDirection = DEFAULT_HIROTOLI_WORLD.lighting.directional;
+  const keyColor = hangar && dir?.color === defaultDirection?.color
+    ? preset.keyLight : dir?.color;
+  const keyIntensity = hangar && dir?.intensity === defaultDirection?.intensity
+    ? preset.keyIntensity : dir?.intensity;
+  const hemiSky = hangar
+    ? "#c0dad2"
     : village
       ? "#fff6e6"
       : light
         ? "#ffffff"
         : "#8ea2ff";
-  const hemiGround = rooftop
-    ? "#75665e"
+  const hemiGround = hangar
+    ? "#80664e"
     : village
       ? "#7a9a6a"
       : light
@@ -30,28 +46,28 @@ export function HomeLighting({ theme }: { theme: HomeWorldTheme }) {
       />
       {/* Soft sky/ground fill so structures read in both modes */}
       <hemisphereLight
-        args={[hemiSky, hemiGround, rooftop ? 0.8 : village ? 0.55 : 0.5]}
+        args={[hemiSky, hemiGround, hangar ? 0.8 : village ? 0.55 : 0.5]}
       />
       <directionalLight
         position={dir?.position ?? [4, 8, 5]}
-        intensity={dir?.intensity ?? 1.6}
-        color={dir?.color ?? "#ffffff"}
-        castShadow
+        intensity={keyIntensity ?? 1.6}
+        color={keyColor ?? "#ffffff"}
+        castShadow={shadows}
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0004}
-        shadow-normalBias={rooftop ? 0.025 : 0}
+        shadow-normalBias={hangar ? 0.025 : 0}
       />
       <directionalLight
         position={[-4, 5, -3]}
-        intensity={rooftop ? 0.3 : 0.5}
+        intensity={hangar ? 0.3 : 0.5}
       />
       {/* Cool back-rim so pillars/walls separate from the backdrop */}
       <directionalLight
         position={[0, 5, -6]}
-        intensity={rooftop ? 0.55 : village ? 0.4 : light ? 0.5 : 0.9}
+        intensity={hangar ? 0.55 : village ? 0.4 : light ? 0.5 : 0.9}
         color={
-          rooftop
-            ? "#b4c6e8"
+          hangar
+            ? preset.lamps
             : village
               ? "#bfe3f0"
               : light

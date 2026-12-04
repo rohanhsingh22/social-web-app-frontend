@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useRef, useState } from "react";
 import type { HomeWorldTheme } from "./home-world-types";
 
@@ -29,14 +30,16 @@ export function HomeAmbientAudio({ theme }: { theme: HomeWorldTheme }) {
   return (
     <div className="pointer-events-auto absolute bottom-3 right-3 z-10">
       <audio ref={audioRef} src={src} loop preload="none" />
-      <button
+      <Button
+        variant="outline"
+        size="sm"
         type="button"
         onClick={toggle}
         aria-pressed={playing}
-        className="rounded-full border border-line bg-surface/90 px-3 py-1 text-xs font-semibold text-ink-subtle backdrop-blur"
+        className="rounded-full bg-surface/90 backdrop-blur"
       >
         {playing ? "Mute ambience" : "Play ambience"}
-      </button>
+      </Button>
     </div>
   );
 }

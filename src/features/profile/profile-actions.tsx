@@ -295,7 +295,9 @@ function ConnectionWidget({
         <Check className="h-4 w-4" aria-hidden />
         Request sent
       </span>
-      <button
+      <Button
+        variant="plain"
+        size="none"
         type="button"
         disabled={busy}
         onClick={() =>
@@ -308,7 +310,7 @@ function ConnectionWidget({
       >
         <X className="h-3 w-3" aria-hidden />
         {cancelState.isLoading ? "Cancelling..." : "Cancel request"}
-      </button>
+      </Button>
       {error ? (
         <p
           className="max-w-55 text-xs text-danger-ink sm:text-right"

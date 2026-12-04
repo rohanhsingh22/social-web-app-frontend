@@ -27,12 +27,16 @@ describe("getHomeCamera", () => {
     expect(compact.position[2]).toBeLessThanOrEqual(full.position[2]);
   });
 
-  it.each([0.45, 0.65, 1.32, 1.8])(
-    "keeps each avatar and its nameplate in frame at aspect %s",
-    (aspect) => {
+  it.each([0.45, 0.65, 1.32, 1.8].flatMap((aspect) => [
+    { aspect, wide: false },
+    { aspect, wide: true },
+  ]))(
+    "keeps each avatar and its nameplate in frame at aspect $aspect (wide: $wide)",
+    ({ aspect, wide }) => {
       for (const count of [1, 2, 3, 4]) {
-        const options = { compact: aspect < 1 };
+        const options = { compact: aspect < 1, wide };
         const config = getHomeCamera(count, options);
+        if (wide) expect(config.fov).toBeGreaterThan(getHomeCamera(count, { ...options, wide: false }).fov);
         const layout = getHomeCharacterLayout(count, options);
         const camera = new PerspectiveCamera(config.fov, aspect, 0.1, 100);
         camera.position.set(

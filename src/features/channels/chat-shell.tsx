@@ -1,14 +1,16 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  Info,
+  ArrowDown,
+  AudioLines,
+  House,
+  Lightbulb,
   LogIn,
-  Menu,
   MessageCircle,
   SendHorizonal,
   Users,
 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { LockedPanel } from "@/components/common/locked-panel";
 import { EmptyState } from "@/components/common/empty-state";
@@ -16,7 +18,6 @@ import {
   ReportDialog,
   type ReportTarget,
 } from "@/components/safety/report-dialog";
-import { AppShell } from "@/components/layout/app-shell";
 import { useAuthSession } from "@/features/auth/api";
 import { useInviteToHomeMutation, useRequestHomeJoinMutation } from "@/features/home/api";
 import { homeErrorMessage } from "@/features/home/home-errors";
@@ -38,12 +39,12 @@ import { useChannelSocket } from "@/features/channels/use-channel-socket";
 import { useDispatch } from "react-redux";
 import type { AppDispatch } from "@/store/store";
 import { baseApi } from "@/rtk/base-api";
-import { ChannelList } from "@/features/channels/channel-list";
 import { ChannelGlyph } from "@/features/channels/channel-glyph";
 import { channelColor } from "@/lib/channel-colors";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Sheet,
   SheetContent,
@@ -68,7 +69,6 @@ const dayFormat = new Intl.DateTimeFormat(undefined, {
 
 export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const [message, setMessage] = useState("");
-  const [isChannelListOpen, setIsChannelListOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [inviteToHome, { isLoading: inviting }] = useInviteToHomeMutation();
   const [requestHomeJoin, { isLoading: requestingJoin }] = useRequestHomeJoinMutation();
@@ -120,12 +120,14 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     visibilityKey?: string;
     older: ChannelMessage[];
     live: ChannelMessage[];
+    unreadMessageIds: string[];
     cursor: string | null;
     hasPaged: boolean;
     formerToliSenders: Set<string>;
   }>({
     older: [],
     live: [],
+    unreadMessageIds: [],
     cursor: null,
     hasPaged: false,
     formerToliSenders: new Set(),
@@ -235,6 +237,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       visibilityKey,
       older: [],
       live: [],
+      unreadMessageIds: [],
       cursor: initialPageInfo.nextCursor,
       hasPaged: false,
       formerToliSenders: scopeChanged
@@ -262,6 +265,13 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
         new Map(loadedMessages.map((item) => [item.id, item])).values(),
       ).filter((item) => !messageState.formerToliSenders.has(item.sender.id));
   const liveMessageIds = new Set(messageState.live.map((item) => item.id));
+  const unreadIds = new Set(messageState.unreadMessageIds);
+  const unreadCount = unreadIds.size > 0
+    ? visibleMessages.filter((item) => unreadIds.has(item.id)).length
+    : 0;
+  const unreadLabel = unreadCount === 1
+    ? "1 new message"
+    : `${unreadCount > 10 ? "10+" : unreadCount} new messages`;
   const nextCursor = messageState.cursor;
 
   const [loadOlder, loadOlderResult] = useLazyChannelMessagesQuery();
@@ -292,16 +302,19 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       !channelQuery.isError &&
       !publicActiveChannel;
 
-  function scrollToBottom(behavior: ScrollBehavior = "auto") {
+  function scrollToBottom() {
     const container = scrollContainerRef.current;
     if (!container) {
       return;
     }
-    container.scrollTo({
-      top: container.scrollHeight,
-      behavior,
-    });
+    container.scrollTop = container.scrollHeight;
     isPinnedToBottomRef.current = true;
+  }
+
+  function jumpToNewMessages() {
+    scrollContainerRef.current?.focus({ preventScroll: true });
+    scrollToBottom();
+    setMessageState((current) => ({ ...current, unreadMessageIds: [] }));
   }
 
   useEffect(() => {
@@ -317,6 +330,13 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       const distanceFromBottom =
         container.scrollHeight - container.scrollTop - container.clientHeight;
       isPinnedToBottomRef.current = distanceFromBottom < 40;
+      if (isPinnedToBottomRef.current) {
+        setMessageState((current) =>
+          current.unreadMessageIds.length > 0
+            ? { ...current, unreadMessageIds: [] }
+            : current,
+        );
+      }
     };
     const resizeObserver = new ResizeObserver(() => {
       const nextWidth = container.clientWidth;
@@ -333,12 +353,12 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       container.removeEventListener("scroll", onScroll);
       resizeObserver.disconnect();
     };
-  }, []);
+  }, [activeChannel?.id, viewerId]);
 
   useEffect(() => {
     hasAutoScrolledRef.current = false;
     isPinnedToBottomRef.current = true;
-  }, [activeChannel?.id]);
+  }, [activeChannel?.id, viewerId]);
 
   useEffect(() => {
     if (!activeChannel?.id || messagesQuery.isLoading) {
@@ -349,12 +369,11 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       hasAutoScrolledRef.current = true;
       scrollToBottom();
     }
-  }, [activeChannel?.id, messagesQuery.isLoading]);
+  }, [activeChannel?.id, messagesQuery.isLoading, viewerId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (messageState.live.length > 0 && isPinnedToBottomRef.current) {
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-      scrollToBottom(reduceMotion.matches ? "auto" : "smooth");
+      scrollToBottom();
     }
   }, [messageState.live]);
 
@@ -371,12 +390,20 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     {
       onMessage: (incoming) => {
         if (initialMessages.some((item) => item.id === incoming.id)) return;
+        const unread = !isPinnedToBottomRef.current && incoming.sender.id !== viewerId;
         setMessageState((current) =>
           current.channelId !== incoming.channelId ||
+          current.viewerId !== viewerId ||
           current.older.some((item) => item.id === incoming.id) ||
           current.live.some((item) => item.id === incoming.id)
             ? current
-            : { ...current, live: [...current.live, incoming] },
+            : {
+                ...current,
+                live: [...current.live, incoming],
+                unreadMessageIds: unread
+                  ? [...current.unreadMessageIds, incoming.id]
+                  : current.unreadMessageIds,
+              },
         );
       },
       onToliMembership: ({ channelId, userId, member }) => {
@@ -426,7 +453,11 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const onlineCount =
     online !== null ? online : (activeChannel?.onlineCount ?? 0);
 
-  const sendErrorCode = socketError?.code ?? sendState.code;
+  function retryChannel() {
+    for (const query of [channelsQuery, channelQuery, myToliChannelQuery, messagesQuery]) {
+      if (query.isError) void query.refetch();
+    }
+  }
 
   useEffect(() => {
     if (sendState.retryAfterMs && sendState.retryAfterMs > 0) {
@@ -503,37 +534,42 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
   if (isToliRoute && !authQuery.isLoading && !isLoggedIn) {
     return (
-      <AppShell>
-        <LockedPanel
-          title="Members only"
-          message="Login and join a Toli to enter its private room."
-        />
-      </AppShell>
+      <LockedPanel
+        title="Members only"
+        message="Sign in and join a Toli to enter its private room."
+      />
     );
   }
 
   return (
-    <AppShell fixedViewport>
+    <>
       <div
         className={cn(
-          "chat-background grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden",
+          "channel-chat-workspace chat-background grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-clip",
           membersScope && "xl:grid-cols-[17.5rem_minmax(0,1fr)]",
-          !isToliRoute && "xl:grid-cols-[minmax(0,1fr)_17.5rem]",
+          !isToliRoute && "xl:grid-cols-[minmax(0,1fr)_16rem]",
         )}
       >
         {membersScope && (
           <aside
-            aria-label={membersTitle}
-            className="channel-chat-roster chat-scrollbar hidden min-h-0 overflow-y-auto border-r xl:block"
+            aria-labelledby="channel-members-heading"
+            className="channel-chat-roster hidden min-h-0 flex-col overflow-clip border-r xl:flex"
           >
-            <div className="channel-chat-header sticky top-0 z-10 flex h-[4.5rem] items-center gap-2.5 border-b px-4">
+            <div className="channel-chat-header flex h-[4.5rem] shrink-0 items-center gap-2.5 border-b px-4">
               <Users className="size-4 text-ink-subtle" aria-hidden />
-              <h2 className="text-sm font-bold text-ink">{membersHeading}</h2>
+              <h2 id="channel-members-heading" className="text-sm font-bold text-ink">{membersHeading}</h2>
             </div>
-            <div className="p-2">{roster}</div>
+            <div
+              role="region"
+              aria-labelledby="channel-members-heading"
+              tabIndex={0}
+              className="channel-chat-scroll chat-scrollbar min-h-0 flex-1 p-2"
+            >
+              {roster}
+            </div>
           </aside>
         )}
-        <section className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
+        <section className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-clip">
           <header
             className={cn(
               CHAT_GUTTER,
@@ -541,16 +577,6 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
             )}
           >
             <div className={cn(CHAT_COLUMN, "flex h-full items-center gap-3")}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsChannelListOpen(true)}
-                className="lg:hidden"
-                aria-label="Open channel list"
-              >
-                <Menu className="h-5 w-5" aria-hidden />
-              </Button>
               {activeChannel ? (
                 <span
                   className={cn(
@@ -568,7 +594,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
               )}
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-base font-semibold tracking-tight text-ink sm:text-lg">
-                  {activeChannel?.name ?? "Channels"}
+                  {activeChannel?.name ?? "Live Channels"}
                 </h1>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-muted">
                   <span
@@ -578,7 +604,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                     )}
                     aria-hidden
                   />
-                  {onlineCount.toLocaleString()} online
+                  {activeChannel ? `${onlineCount.toLocaleString()} online` : "Public rooms"}
                 </p>
               </div>
               {activeChannel?.toli ? (
@@ -604,12 +630,12 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                   <SheetContent
                     side="left"
                     aria-describedby={undefined}
-                    className="w-[min(19rem,88vw)] gap-0 p-0"
+                    className="h-dvh w-[min(19rem,88vw)] gap-0 p-0"
                   >
                     <SheetHeader className="shrink-0 border-b border-line px-4 py-5 pr-16 text-left">
                       <SheetTitle>{membersHeading}</SheetTitle>
                     </SheetHeader>
-                    <div className="chat-scrollbar min-h-0 flex-1 overflow-y-auto p-2">
+                    <div className="channel-chat-scroll chat-scrollbar min-h-0 flex-1 p-2">
                       {roster}
                     </div>
                   </SheetContent>
@@ -632,22 +658,25 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
           <div
             ref={scrollContainerRef}
+            role="region"
+            aria-label="Channel messages"
+            tabIndex={0}
             className={cn(
               CHAT_GUTTER,
-              "chat-scrollbar min-h-0 overflow-y-auto overscroll-contain py-5",
+              "channel-chat-scroll chat-scrollbar min-h-0 py-5",
             )}
           >
             <div className={cn(CHAT_COLUMN, "flex min-h-full flex-col")}>
               {hasApiError ? (
-                <div className="flex items-start gap-3 rounded-xl border border-warning bg-warning-soft p-3 text-sm text-warning-ink">
-                  <AlertCircle
-                    className="mt-0.5 h-4 w-4 shrink-0"
-                    aria-hidden
+                <div className="my-auto" role="alert">
+                  <EmptyState
+                    icon={AlertCircle}
+                    className="broadcast-empty-room border-solid"
+                    title="Couldn’t load this channel"
+                    message="Try again to reconnect to the room."
+                    actionLabel="Try again"
+                    onAction={retryChannel}
                   />
-                  <p>
-                    Channel data is not reachable right now. Please check the
-                    API server and try again.
-                  </p>
                 </div>
               ) : null}
 
@@ -680,10 +709,12 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                 </div>
               ) : null}
 
-              {hasLoadedChannels && channels.length === 0 ? (
+              {hasLoadedChannels && !isToliRoute && !initialSlug && channels.length === 0 ? (
                 <EmptyState
-                  title="No channels yet"
-                  message="Public live rooms will appear here once they are configured."
+                  icon={AudioLines}
+                  className="broadcast-empty-room my-auto border-solid"
+                  title="No public rooms yet"
+                  message="New public rooms will appear in Live Channels."
                 />
               ) : null}
 
@@ -721,7 +752,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
               visibleMessages.length === 0 ? (
                 <EmptyState
                   icon={MessageCircle}
-                  className="channel-chat-empty my-auto"
+                  className="broadcast-empty-room my-auto rounded-2xl border-solid"
                   title="No messages yet"
                   message="Be the first to start the conversation."
                 />
@@ -788,9 +819,24 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
           <footer
             className={cn(
               CHAT_GUTTER,
-              "channel-chat-footer border-t py-2.5 sm:py-3",
+              "channel-chat-footer relative border-t py-2.5 sm:py-3",
             )}
           >
+            <span role="status" className="sr-only">{unreadCount > 0 ? unreadLabel : ""}</span>
+            {unreadCount > 0 && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={jumpToNewMessages}
+                  className="pointer-events-auto h-8 min-h-8 gap-1.5 rounded-full px-2.5 text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none motion-reduce:active:scale-100 pointer-coarse:min-h-11"
+                >
+                  {unreadLabel}
+                  <ArrowDown className="size-3.5" aria-hidden />
+                </Button>
+              </div>
+            )}
             <div className={CHAT_COLUMN}>
               {isLoggedIn ? (
                 <>
@@ -799,11 +845,13 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                     banned={banned}
                     muted={muted}
                     sending={sendState.status === "sending"}
-                    errorCode={sendErrorCode}
+                    errorCode={sendState.code}
+                    connectionErrorCode={socketError?.code}
                     retryAfterMs={sendState.retryAfterMs}
                   />
                   <div className="channel-composer flex items-end gap-1.5 rounded-[1.25rem] border p-1.5 sm:gap-3">
-                    <textarea
+                    <Textarea
+                      variant="plain"
                       aria-label="Message"
                       aria-describedby="channel-message-length"
                       value={message}
@@ -818,7 +866,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                             ? "Your account is muted"
                             : "Type a message…"
                       }
-                      className="min-h-10 max-h-28 min-w-0 flex-1 resize-none overflow-y-auto rounded-xl px-2.5 py-2.5 text-base leading-5 text-ink outline-none placeholder:text-ink-subtle sm:text-sm [field-sizing:content]"
+                      className="min-h-9 max-h-28 flex-1 resize-none overflow-y-auto rounded-lg outline-none [field-sizing:content]"
                     />
                     <span
                       id="channel-message-length"
@@ -852,7 +900,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
               ) : (
                 <div className="channel-composer flex items-center justify-between gap-3 rounded-[1.25rem] border py-1.5 pr-1.5 pl-3.5">
                   <p className="text-sm font-medium text-ink">
-                    Log in to join the conversation
+                    Sign in to join the conversation
                   </p>
                   <Button
                     type="button"
@@ -860,7 +908,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                     className="shrink-0 gap-2 rounded-[0.875rem]"
                   >
                     <LogIn className="size-4" aria-hidden />
-                    Log in
+                    Sign in
                   </Button>
                 </div>
               )}
@@ -868,89 +916,48 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
           </footer>
         </section>
 
-        {!isToliRoute ? (
+        {!isToliRoute && (
           <aside
-            aria-label="Channel information"
-            className="channel-chat-roster chat-scrollbar hidden min-h-0 overflow-y-auto border-l xl:block"
+            aria-label="Channel overview"
+            className="channel-chat-roster channel-chat-scroll chat-scrollbar hidden min-h-0 border-l xl:block"
           >
             <div className="channel-chat-header sticky top-0 z-10 flex h-[4.5rem] items-center gap-2.5 border-b px-4">
-              <Info className="size-4 text-ink-subtle" aria-hidden />
-              <h2 className="text-sm font-bold text-ink">
-                Channel information
-              </h2>
+              <AudioLines className="size-4 text-brand-ink" aria-hidden />
+              <h2 className="text-sm font-bold text-ink">Channel overview</h2>
             </div>
-            <div className="space-y-4 p-4">
-              <section>
-                <h3 className="text-sm font-semibold text-ink">
-                  {isLoggedIn ? "Session active" : "Guest access"}
-                </h3>
-                <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-                  {isLoggedIn
-                    ? "You can read public channel history and manage your profile."
-                    : "You can read public channels as a guest. Log in to send messages and use private chat."}
-                </p>
-                {!isLoggedIn && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => navigate("/login")}
-                    className="mt-3 gap-2"
-                  >
-                    <LogIn className="size-4" aria-hidden />
-                    Log in
-                  </Button>
-                )}
-              </section>
-              {isLoggedIn && myToliChannelQuery.data && (
-                <section className="border-t border-line pt-4">
-                  <h3 className="text-sm font-semibold text-ink">My Toli</h3>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(`/channels/${myToliChannelQuery.data?.slug}`)
-                    }
-                    className="mt-1 flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface"
-                  >
-                    <span className="truncate text-sm text-ink">
-                      {myToliChannelQuery.data.name}
-                    </span>
-                    <ToliBadge
-                      name={
-                        myToli?.name ??
-                        myToliChannelQuery.data.toli?.name ??
-                        "Toli"
-                      }
-                    />
-                  </button>
+            <div className="space-y-6 p-4">
+              {activeChannel && (
+                <section className="rounded-xl border border-line bg-surface p-3.5">
+                  <h3 className="text-sm font-semibold text-ink">Public text room</h3>
+                  <p className="mt-1.5 text-sm text-ink-muted">
+                    {isLoggedIn
+                      ? "Anyone can read this room. Signed-in members can join the conversation."
+                      : "You’re browsing as a guest. Sign in to send messages."}
+                  </p>
                 </section>
               )}
+              <section>
+                <h3 className="px-1 pb-2 text-sm font-semibold text-ink">Around HiRotoli</h3>
+                <Link to="/home" className="broadcast-discovery-link">
+                  <House size={17} aria-hidden />
+                  <span><strong>Home</strong><small>Meet friends in 3D</small></span>
+                </Link>
+                <Link to="/thoughts" className="broadcast-discovery-link">
+                  <Lightbulb size={17} aria-hidden />
+                  <span><strong>Thoughts</strong><small>Read and share short posts</small></span>
+                </Link>
+              </section>
             </div>
           </aside>
-        ) : null}
+        )}
       </div>
-
-      <Sheet open={isChannelListOpen} onOpenChange={setIsChannelListOpen}>
-        <SheetContent side="left" className="w-[min(22rem,88vw)] p-0">
-          <SheetHeader className="border-b border-line p-4">
-            <SheetTitle>Channels</SheetTitle>
-          </SheetHeader>
-          <ChannelList
-            activeSlug={activeChannel?.slug ?? ""}
-            channels={channels}
-            isLoading={channelsQuery.isLoading}
-            toliChannel={isLoggedIn ? (myToliChannelQuery.data ?? null) : null}
-            onSelect={() => setIsChannelListOpen(false)}
-            fullHeight
-          />
-        </SheetContent>
-      </Sheet>
 
       <ReportDialog
         target={reportTarget}
         title="Report this message"
         onClose={() => setReportTarget(null)}
       />
-    </AppShell>
+    </>
   );
 }
 
@@ -960,6 +967,7 @@ function ComposerStatus({
   muted,
   sending,
   errorCode,
+  connectionErrorCode,
   retryAfterMs,
 }: {
   status: "idle" | "connecting" | "connected" | "reconnecting" | "disconnected";
@@ -967,6 +975,7 @@ function ComposerStatus({
   muted: boolean;
   sending: boolean;
   errorCode?: string;
+  connectionErrorCode?: string;
   retryAfterMs?: number;
 }) {
   if (banned) {
@@ -1020,6 +1029,15 @@ function ComposerStatus({
         <p className="mt-1 text-xs leading-5 text-ink-muted">
           {errorMessage(errorCode)}
         </p>
+      </div>
+    );
+  }
+
+  if (connectionErrorCode) {
+    return (
+      <div className="mb-3 rounded-xl border border-warning bg-warning-soft p-3" role="status">
+        <p className="text-sm font-semibold">Channel connection interrupted</p>
+        <p className="mt-1 text-xs text-ink-muted">{errorMessage(connectionErrorCode)}</p>
       </div>
     );
   }

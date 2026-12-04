@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { LogOut, Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthSession, useLogout } from "@/features/auth/api";
@@ -35,7 +36,9 @@ export function UserMenu({ showName = false }: { showName?: boolean }) {
       align="end"
       sideOffset={12}
       trigger={
-        <button
+        <Button
+          variant="plain"
+          size="none"
           type="button"
           className={cn(
             "flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-lg p-1.5 text-left outline-none ring-offset-2 transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:min-h-11",
@@ -62,7 +65,7 @@ export function UserMenu({ showName = false }: { showName?: boolean }) {
               </p>
             </div>
           ) : null}
-        </button>
+        </Button>
       }
     >
       <DropdownMenuSeparator />

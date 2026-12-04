@@ -1,6 +1,8 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { ThoughtAudienceSelect } from "./thought-audience-select";
+import type { ThoughtAudience } from "@/types/domain";
 
 const MAX_LENGTH = 1000;
 
@@ -13,10 +15,11 @@ export function ThoughtComposer({
 }: {
   body: string;
   onBodyChange: (body: string) => void;
-  onSubmit: (body: string) => Promise<void>;
+  onSubmit: (body: string, audience: ThoughtAudience) => Promise<void>;
   posting: boolean;
   failed: boolean;
 }) {
+  const [audience, setAudience] = useState<ThoughtAudience>("public");
   const trimmed = body.trim();
   const valid = trimmed.length > 0 && trimmed.length <= MAX_LENGTH;
 
@@ -26,7 +29,7 @@ export function ThoughtComposer({
       return;
     }
 
-    await onSubmit(trimmed);
+    await onSubmit(trimmed, audience);
   }
 
   return (
@@ -41,6 +44,9 @@ export function ThoughtComposer({
         aria-label="Thought text"
         className="resize-y rounded-xl bg-surface-muted p-3 text-base shadow-none"
       />
+      <div className="mt-3">
+        <ThoughtAudienceSelect value={audience} onChange={setAudience} disabled={posting} />
+      </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <span className="text-xs tabular-nums text-ink-muted">
           {body.length} / {MAX_LENGTH}

@@ -1,6 +1,5 @@
 import { Link, useParams } from "react-router-dom";
 import { EmptyState } from "@/components/common/empty-state";
-import { AppShell } from "@/components/layout/app-shell";
 import { SectionPage } from "@/components/layout/section-page";
 import { Button } from "@/components/ui/button";
 import { useAuthSession } from "@/features/auth/api";
@@ -53,71 +52,69 @@ export function MessagesPage() {
   }
 
   return (
-    <AppShell>
-      <section className="chat-background flex h-[calc(100dvh-4rem)] overflow-hidden lg:h-dvh">
-        {/* Conversation list */}
-        <aside className={cn(
-          "channel-chat-roster w-full shrink-0 overflow-y-auto lg:w-80 lg:border-r",
-          conversationId && "hidden lg:block",
-        )}>
-          <div className="channel-chat-header border-b p-4">
-            <h1 className="text-xl font-bold text-ink">Messages</h1>
-          </div>
+    <section className="chat-background flex h-full overflow-hidden">
+      {/* Conversation list */}
+      <aside className={cn(
+        "channel-chat-roster w-full shrink-0 overflow-y-auto lg:w-80 lg:border-r",
+        conversationId && "hidden lg:block",
+      )}>
+        <div className="channel-chat-header border-b p-4">
+          <h1 className="text-xl font-bold text-ink">Messages</h1>
+        </div>
 
-          {conversationsQuery.isLoading && !conversations.length ? (
-            <div className="space-y-1 p-2">
-              {[1, 2, 3, 4, 5].map((item) => (
-                <div
-                  key={item}
-                  className="flex items-center gap-3 rounded-lg px-3 py-3"
-                >
-                  <Skeleton className="h-10 w-10 rounded-full" />
-                  <div className="flex-1 space-y-1.5">
-                    <Skeleton className="h-4 w-3/5" />
-                    <Skeleton className="h-3 w-4/5" />
-                  </div>
-                  <Skeleton className="h-3 w-10" />
+        {conversationsQuery.isLoading && !conversations.length ? (
+          <div className="space-y-1 p-2">
+            {[1, 2, 3, 4, 5].map((item) => (
+              <div
+                key={item}
+                className="flex items-center gap-3 rounded-lg px-3 py-3"
+              >
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-3/5" />
+                  <Skeleton className="h-3 w-4/5" />
                 </div>
-              ))}
-            </div>
-          ) : (
-            <ConversationList
-              conversations={conversations}
-              userId={userId}
-              activeId={conversationId}
-              isLoading={conversationsQuery.isLoading}
-            />
-          )}
-        </aside>
+                <Skeleton className="h-3 w-10" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <ConversationList
+            conversations={conversations}
+            userId={userId}
+            activeId={conversationId}
+            isLoading={conversationsQuery.isLoading}
+          />
+        )}
+      </aside>
 
-        {/* Chat thread / empty state */}
-        <main className={cn("min-w-0 flex-1 overflow-hidden", !conversationId && "hidden lg:block")}>
-          {conversationId && !conversationUnavailable ? (
-            <DmThread
-              conversationId={conversationId}
-              recipient={selectedConversation?.otherUser.profile}
-              unreadCount={selectedConversation?.unreadCount}
+      {/* Chat thread / empty state */}
+      <div className={cn("min-w-0 flex-1 overflow-hidden", !conversationId && "hidden lg:block")}>
+        {conversationId && !conversationUnavailable ? (
+          <DmThread
+            conversationId={conversationId}
+            recipient={selectedConversation?.otherUser.profile}
+            unreadCount={selectedConversation?.unreadCount}
+          />
+        ) : (
+          <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6">
+            <EmptyState
+              title={
+                conversationUnavailable
+                  ? "Conversation unavailable"
+                  : "Select a conversation"
+              }
+              message="Choose a conversation from the list to start chatting."
+              className="channel-chat-empty w-full max-w-sm"
             />
-          ) : (
-            <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6">
-              <EmptyState
-                title={
-                  conversationUnavailable
-                    ? "Conversation unavailable"
-                    : "Select a conversation"
-                }
-                message="Choose a conversation from the list to start chatting."
-                className="channel-chat-empty w-full max-w-sm"
-              />
-              {conversationUnavailable && (
-                <Button asChild variant="outline" className="lg:hidden">
-                  <Link to="/messages">Back to messages</Link>
-                </Button>
-              )}
-            </div>
-          )}
-        </main>
-      </section>
-    </AppShell>
+            {conversationUnavailable && (
+              <Button asChild variant="outline" className="lg:hidden">
+                <Link to="/messages">Back to messages</Link>
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

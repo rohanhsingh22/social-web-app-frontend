@@ -31,8 +31,7 @@ export function HomeCharacterPresence(props: Parameters<typeof HomeCharacter>[0]
   );
 }
 
-// One Home occupant (spec #114): HomeMember + CharacterRenderer + identity
-// label and presence dimming. The model and its animation mount together.
+// The character and nameplate share the same stage position.
 function HomeCharacter({
   member,
   position,
@@ -155,7 +154,6 @@ function HomeCharacter({
         <CharacterRenderer
           character={character}
           config={config}
-          opacity={offline ? 0.45 : 1}
           animate={animate && !offline}
           presentation="home"
           onLoadFailure={onLoadFailure}

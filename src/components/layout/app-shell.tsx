@@ -1,363 +1,208 @@
-import clsx from "clsx";
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import {
-  Bell,
-  Home,
-  Lightbulb,
-  MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Settings,
-  UsersRound,
-} from "lucide-react";
-import logoDark from "@/assets/app-logo/HiRotili Logo Dark.png";
-import logoLight from "@/assets/app-logo/HiRotoli Logo Light.png";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router-dom";
+import { House, Lightbulb, LoaderCircle, LogIn, MessagesSquare, Settings, UsersRound } from "lucide-react";
+import logoDark from "@/assets/app-logo/hirotoli-dark.webp";
+import logoLight from "@/assets/app-logo/hirotoli-light.webp";
 import { UserMenu } from "@/components/layout/user-menu";
-import { ChannelList } from "@/features/channels/channel-list";
-import { useChannels } from "@/features/channels/api";
+import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useAuthSession } from "@/features/auth/api";
-import { useMyToliChannel } from "@/features/toli/api";
+import { BroadcastSidebar } from "@/features/channels/broadcast-sidebar";
+import { useChannels } from "@/features/channels/api";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import { useNotificationsSocket } from "@/features/notifications/use-notifications-socket";
-import { NotificationBellIcon } from "@/features/notifications/notification-bell";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { useMyToliChannel } from "@/features/toli/api";
+import "./app-shell.css";
 
-const SIDEBAR_STORAGE_KEY = "hirotoli-sidebar-collapsed";
-const SIDEBAR_CONTROL =
-  "grid size-9 shrink-0 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-ink pointer-coarse:size-11";
+const HomePage = lazy(() => import("@/pages/home-page"));
+const workspaceLoading = (
+  <div role="status" className="flex h-full items-center justify-center gap-2 px-3 text-sm text-ink-muted">
+    <LoaderCircle size={18} className="shrink-0 motion-safe:animate-spin" aria-hidden />
+    Loading workspace…
+  </div>
+);
 
-function readSidebarPreference(): boolean {
+const workspaces = [
+  { href: "/home", label: "Home", Icon: House },
+  { href: "/messages", label: "Messages", Icon: MessagesSquare },
+  { href: "/thoughts", label: "Thoughts", Icon: Lightbulb },
+  { href: "/connections", label: "Connections", Icon: UsersRound },
+];
+
+const sidebarStorageKey = "hirotoli-sidebar-collapsed";
+const wideSidebarQuery = "(min-width: 50rem)";
+
+function subscribeToSidebarWidth(onChange: () => void) {
+  const media = window.matchMedia(wideSidebarQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function hasWideSidebar() {
+  return window.matchMedia(wideSidebarQuery).matches;
+}
+
+function readSidebarPreference() {
   try {
-    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+    return window.localStorage.getItem(sidebarStorageKey) !== "true";
   } catch {
-    return false;
+    return true;
   }
 }
 
-const navItems = [
-  { href: "/home", label: "Home", shortLabel: "Home", icon: Home },
-  {
-    href: "/messages",
-    label: "Messages",
-    shortLabel: "Chats",
-    icon: MessageSquare,
-  },
-  {
-    href: "/thoughts",
-    label: "Thoughts",
-    shortLabel: "Thoughts",
-    icon: Lightbulb,
-  },
-  {
-    href: "/connections",
-    label: "Connections",
-    shortLabel: "Connect",
-    icon: UsersRound,
-  },
-  {
-    href: "/notifications",
-    label: "Notifications",
-    shortLabel: "Alerts",
-    icon: Bell,
-    bell: true,
-  },
-  {
-    href: "/settings",
-    label: "Settings",
-    shortLabel: "Settings",
-    icon: Settings,
-  },
-];
-
-function isCurrentDestination(pathname: string, href: string) {
-  return (
-    pathname === href || (href !== "/home" && pathname.startsWith(`${href}/`))
-  );
-}
-
-export function AppShell({
-  children,
-  fixedViewport = false,
-}: {
-  children: React.ReactNode;
-  fixedViewport?: boolean;
-}) {
-  const [collapsed, setCollapsed] = useState(readSidebarPreference);
-  const channelSectionRef = useRef<HTMLElement>(null);
-  const { pathname } = useLocation();
+export function AppShell() {
+  const { key, pathname } = useLocation();
+  const homeActive = Boolean(useMatch("/home"));
+  const contentRef = useRef<HTMLElement>(null);
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  const wideSidebar = useSyncExternalStore(subscribeToSidebarWidth, hasWideSidebar, () => false);
+  const [desktopExpanded, setDesktopExpanded] = useState(readSidebarPreference);
+  const [mobileSidebar, setMobileSidebar] = useState({ key, expanded: false });
+  if (mobileSidebar.key !== key) {
+    setMobileSidebar({ key, expanded: false });
+  }
+  const sidebarExpanded = wideSidebar ? desktopExpanded : mobileSidebar.key === key && mobileSidebar.expanded;
+  const mobileSidebarOpen = !wideSidebar && sidebarExpanded;
   const channelsQuery = useChannels();
   const channels = channelsQuery.data ?? [];
   const authQuery = useAuthSession();
-  const profile = authQuery.data?.profile;
-  // A member's Toli room lives outside the public list, so the sidebar must
-  // fetch and pass it explicitly — otherwise desktop never shows "My Toli".
-  // Gate on the nested ref or the scalar id (session shapes vary).
-  const hasToli = Boolean(profile?.toli ?? profile?.toliId);
-  const showToliChannel = Boolean(authQuery.data) && hasToli;
-  const toliChannelQuery = useMyToliChannel(showToliChannel);
-  const toliChannel = showToliChannel ? (toliChannelQuery.data ?? null) : null;
-  // Global push listener for connection/notification changes.
-  useNotificationsSocket(Boolean(authQuery.data));
+  const session = authQuery.data;
+  const homeSessionKey = session ? `user:${session.user.id}` : "guest";
+  const [visitedHomeFor, setVisitedHomeFor] = useState<string | null>(null);
+  const keepHome = homeActive || visitedHomeFor === homeSessionKey;
+  const nextHomeVisit = keepHome && !authQuery.isLoading ? homeSessionKey : null;
+  if (visitedHomeFor !== nextHomeVisit) {
+    setVisitedHomeFor(nextHomeVisit);
+  }
+  const hasToli = Boolean(session?.profile?.toli ?? session?.profile?.toliId);
+  const { data: myToli } = useMyToliChannel(hasToli);
+  const toliChannel = hasToli ? (myToli ?? undefined) : undefined;
+  const defaultChannel = channels.find((channel) => channel.isDefault) ?? channels[0];
+  const activeSlug =
+    pathname === "/"
+      ? defaultChannel?.slug
+      : pathname.startsWith("/channels/")
+        ? pathname.slice("/channels/".length)
+        : undefined;
+
+  useNotificationsSocket(Boolean(session));
+
+  useEffect(() => {
+    contentRef.current?.scrollTo(0, 0);
+  }, [pathname]);
 
   function toggleSidebar() {
-    const next = !collapsed;
-    setCollapsed(next);
+    if (!wideSidebar) {
+      setMobileSidebar({ key, expanded: !sidebarExpanded });
+      return;
+    }
+
+    const next = !desktopExpanded;
+    setDesktopExpanded(next);
     try {
-      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      window.localStorage.setItem(sidebarStorageKey, String(!next));
     } catch {
-      // The current view can still toggle when storage is unavailable.
+      // The sidebar can still be toggled when storage is unavailable.
     }
   }
 
-  const activeSlug =
-    pathname === "/"
-      ? (channels.find((c) => c.isDefault)?.slug ?? "")
-      : pathname.startsWith("/channels/")
-        ? pathname.replace("/channels/", "")
-        : "";
-  const hasActiveChannel =
-    channels.some((channel) => channel.slug === activeSlug) ||
-    toliChannel?.slug === activeSlug;
-  useEffect(() => {
-    if (!collapsed || !hasActiveChannel) return;
-    const current = channelSectionRef.current?.querySelector(
-      '[aria-current="page"]',
-    );
-    if (current?.getClientRects().length)
-      current.scrollIntoView({ block: "nearest" });
-  }, [collapsed, activeSlug, hasActiveChannel]);
+  function closeMobileSidebar() {
+    if (!mobileSidebarOpen) return;
+    setMobileSidebar({ key, expanded: false });
+    sidebarToggleRef.current?.focus({ preventScroll: true });
+  }
 
-  const sidebarAction = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  const destinations = [
+    { href: "/", label: "Live Channels" },
+    ...workspaces,
+    { href: "/settings", label: "Settings" },
+    session ? { href: "/profile", label: "My profile" } : { href: "/login", label: "Sign in" },
+  ];
 
   return (
     <div
-      className={clsx(
-        "bg-background text-ink lg:flex",
-        fixedViewport
-          ? "fixed inset-x-0 top-0 h-dvh overflow-hidden"
-          : "min-h-dvh lg:h-dvh lg:overflow-hidden",
-      )}
+      className="desktop-shell"
+      data-sidebar-expanded={sidebarExpanded}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) closeMobileSidebar();
+      }}
     >
-      {/* z-30: app chrome always sits above 3D DOM overlays (drei <Html>
-          labels render up to z-10 with no local stacking context). */}
-      <TooltipProvider delayDuration={350}>
-        <aside
-          aria-label="HiRotoli sidebar"
-          className={clsx(
-            "group/sidebar relative z-30 hidden min-h-0 shrink-0 flex-col border-r border-line bg-surface motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out lg:flex",
-            collapsed ? "w-14" : "w-56",
+      <a href="#workspace-content" className="desktop-skip">Skip to content</a>
+      <Link to="/" className="desktop-brand" aria-label="HiRotoli Live Channels">
+        <img src={logoLight} alt="" className="dark:hidden" />
+        <img src={logoDark} alt="" className="hidden dark:block" />
+        <span>HiRotoli</span>
+      </Link>
+
+      <header className="desktop-toolbar">
+        <WorkspaceSwitcher destinations={destinations} channels={channels} toliChannel={toliChannel} />
+        <nav className="desktop-dock" aria-label="Main navigation">
+          {workspaces.map(({ href, label, Icon }) => (
+            <NavLink key={href} to={href} aria-label={label} title={label} className="desktop-tab">
+              <Icon size={18} aria-hidden />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <nav className="desktop-tools" aria-label="Account and appearance">
+          <NotificationBell />
+          <NavLink to="/settings" title="Settings" aria-label="Settings" className="desktop-tool">
+            <Settings size={18} aria-hidden />
+          </NavLink>
+          <ThemeToggle />
+          {session ? <UserMenu /> : (
+            <NavLink to="/login" title="Sign in" aria-label="Sign in" className="desktop-tool">
+              <LogIn size={18} aria-hidden />
+            </NavLink>
           )}
-        >
-          <div
-            className={clsx(
-              "flex h-14 shrink-0 items-center gap-1 px-2",
-              collapsed && "justify-center",
-            )}
-          >
-            <div className="relative shrink-0">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={sidebarAction}
-                    aria-expanded={!collapsed}
-                    aria-controls="desktop-sidebar-navigation"
-                    onClick={toggleSidebar}
-                    className={clsx(
-                      SIDEBAR_CONTROL,
-                      "peer pointer-events-none cursor-pointer bg-surface-muted opacity-0 group-hover/sidebar:pointer-events-auto group-hover/sidebar:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
-                    )}
-                  >
-                    {collapsed ? (
-                      <PanelLeftOpen size={17} aria-hidden />
-                    ) : (
-                      <PanelLeftClose size={17} aria-hidden />
-                    )}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent
-                  side={collapsed ? "right" : "bottom"}
-                  sideOffset={8}
-                >
-                  {sidebarAction}
-                </TooltipContent>
-              </Tooltip>
-              <div
-                className="pointer-events-none absolute inset-0 grid place-items-center group-hover/sidebar:invisible peer-focus-visible:invisible pointer-coarse:invisible"
-                aria-hidden
-              >
-                <img
-                  src={logoLight}
-                  alt=""
-                  className="size-7 rounded-md object-cover dark:hidden"
-                />
-                <img
-                  src={logoDark}
-                  alt=""
-                  className="hidden size-7 rounded-md object-cover dark:block"
-                />
-              </div>
-            </div>
-            {!collapsed && (
-              <span className="truncate text-[15px] font-bold tracking-tight">
-                HiRotoli
-              </span>
-            )}
-          </div>
+        </nav>
+      </header>
 
-          <div
-            id="desktop-sidebar-navigation"
-            className="sidebar-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain"
-          >
-            <nav
-              className={clsx(
-                "grid gap-0.5 pb-2",
-                collapsed ? "justify-items-center px-1" : "px-2",
-              )}
-              aria-label="Main navigation"
-            >
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = isCurrentDestination(pathname, item.href);
-                return (
-                  <Tooltip key={item.href}>
-                    <TooltipTrigger asChild>
-                      <Link
-                        to={item.href}
-                        aria-label={collapsed ? item.label : undefined}
-                        aria-current={active ? "page" : undefined}
-                        className={clsx(
-                          "relative flex min-h-9 items-center gap-2.5 rounded-lg text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-ink pointer-coarse:min-h-11",
-                          collapsed
-                            ? "w-9 justify-center pointer-coarse:w-11"
-                            : "px-2.5",
-                          active
-                            ? "bg-brand-soft text-brand-ink before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand-ink"
-                            : "text-ink-muted hover:bg-surface-hover hover:text-ink",
-                        )}
-                      >
-                        {"bell" in item && item.bell ? (
-                          <NotificationBellIcon compact />
-                        ) : (
-                          <Icon className="size-4 shrink-0" aria-hidden />
-                        )}
-                        {!collapsed && (
-                          <span className="truncate">{item.label}</span>
-                        )}
-                      </Link>
-                    </TooltipTrigger>
-                    {collapsed && (
-                      <TooltipContent side="right" sideOffset={10}>
-                        {item.label}
-                      </TooltipContent>
-                    )}
-                  </Tooltip>
-                );
-              })}
-            </nav>
-
-            <section
-              ref={channelSectionRef}
-              className={clsx(
-                "border-t border-line py-2",
-                collapsed ? "mx-1" : "mx-2",
-              )}
-              aria-labelledby="sidebar-channels"
-            >
-              <h2
-                id="sidebar-channels"
-                className={
-                  collapsed
-                    ? "sr-only"
-                    : "px-2.5 pb-1.5 text-xs font-semibold text-ink-muted"
-                }
-              >
-                Channels
-              </h2>
-              <ChannelList
-                activeSlug={activeSlug}
-                channels={channels}
-                isLoading={channelsQuery.isLoading}
-                showHeader={false}
-                toliChannel={toliChannel}
-                compact
-                collapsed={collapsed}
-              />
-            </section>
-          </div>
-
-          {authQuery.data?.user && (
-            <div
-              className={clsx(
-                "shrink-0 border-t border-line py-1.5",
-                collapsed ? "px-1" : "px-2",
-              )}
-            >
-              <UserMenu showName={!collapsed} />
-            </div>
-          )}
-        </aside>
-      </TooltipProvider>
+      <BroadcastSidebar
+        activeSlug={activeSlug}
+        channels={channels}
+        toliChannel={toliChannel}
+        isLoading={channelsQuery.isLoading}
+        hasError={channelsQuery.isError}
+        onRetry={() => void channelsQuery.refetch()}
+        expanded={sidebarExpanded}
+        toggleRef={sidebarToggleRef}
+        onToggle={toggleSidebar}
+      />
+      {mobileSidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close Live Channels"
+          tabIndex={-1}
+          className="broadcast-backdrop"
+          onClick={closeMobileSidebar}
+        />
+      )}
 
       <main
-        className={clsx(
-          "min-w-0 pb-16 lg:h-full lg:flex-1 lg:overflow-hidden lg:pb-0",
-          fixedViewport ? "h-full min-h-0 overflow-hidden" : "min-h-dvh",
-        )}
+        id="workspace-content"
+        tabIndex={-1}
+        ref={contentRef}
+        inert={mobileSidebarOpen}
+        className="desktop-content sidebar-scrollbar"
       >
-        {children}
-      </main>
-
-
-      <nav
-        className="fixed inset-x-0 bottom-0 z-20 grid h-16 grid-cols-7 border-t border-line bg-surface/90 pb-safe backdrop-blur lg:hidden"
-        aria-label="Main navigation"
-      >
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = isCurrentDestination(pathname, item.href);
-
-          return (
-            <Link
-              key={item.href}
-              to={item.href}
-              aria-current={active ? "page" : undefined}
-              className={clsx(
-                "flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-subtle",
-                active && "text-brand-ink",
+        {keepHome && (
+          <div
+            className="desktop-home-workspace"
+            data-inactive={!homeActive || undefined}
+            inert={!homeActive}
+          >
+            <Suspense fallback={workspaceLoading}>
+              {authQuery.isLoading ? workspaceLoading : (
+                <HomePage key={homeSessionKey} active={homeActive} />
               )}
-            >
-              <span
-                className={clsx(
-                  "grid h-8 w-12 place-items-center rounded-full transition-colors",
-                  active && "bg-brand-soft",
-                )}
-              >
-                {"bell" in item && item.bell ? (
-                  <NotificationBellIcon />
-                ) : (
-                  <Icon className="h-5 w-5" aria-hidden />
-                )}
-              </span>
-              <span className="max-w-full truncate px-0.5">
-                {item.shortLabel}
-              </span>
-            </Link>
-          );
-        })}
-        <div className="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-subtle">
-          <span className="grid h-8 w-12 place-items-center rounded-full">
-            <ThemeToggle />
-          </span>
-          <span>Theme</span>
-        </div>
-      </nav>
+            </Suspense>
+          </div>
+        )}
+        <Suspense fallback={workspaceLoading}>
+          <Outlet />
+        </Suspense>
+      </main>
     </div>
   );
 }

@@ -142,7 +142,9 @@ export function AppearanceSettings({
               <p className="mb-2.5 text-[15px] font-semibold">Color mode</p>
               <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface-muted p-1">
                 {themeChoices.map(({ value, label, icon: Icon }) => (
-                  <button
+                  <Button
+                    variant="plain"
+                    size="none"
                     key={value}
                     type="button"
                     aria-pressed={theme.mode === value}
@@ -156,7 +158,7 @@ export function AppearanceSettings({
                   >
                     <Icon className="size-4 shrink-0" aria-hidden />
                     {label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -164,7 +166,9 @@ export function AppearanceSettings({
               <p className="mb-2.5 text-[15px] font-semibold">Accent color</p>
               <div className="grid grid-cols-3 gap-1.5 @min-[21rem]/appearance:grid-cols-5">
                 {accentOptions.map(({ value, label, swatch }) => (
-                  <button
+                  <Button
+                    variant="plain"
+                    size="none"
                     key={value}
                     type="button"
                     aria-pressed={theme.accent === value}
@@ -188,7 +192,7 @@ export function AppearanceSettings({
                       )}
                     </span>
                     {label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>

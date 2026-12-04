@@ -5,7 +5,7 @@ export type ThemePreference = "light" | "dark" | "system";
 export type ProfileVisibility = {
   avatar?: boolean;
   bio?: boolean;
-  dob?: boolean;
+  birthday?: boolean;
   age?: boolean;
   gender?: boolean;
   region?: boolean;
@@ -19,12 +19,14 @@ export type UserSettings = {
   theme: ThemePreference;
   accentColor: string;
   profileVisibility: ProfileVisibility;
+  shareProfileVisits: boolean;
 };
 
 export type SettingsUpdateInput = {
   theme?: ThemePreference;
   accentColor?: string;
   profileVisibility?: Partial<ProfileVisibility>;
+  shareProfileVisits?: boolean;
 };
 
 function normalizeSettings(response: unknown): UserSettings {
@@ -35,6 +37,7 @@ function normalizeSettings(response: unknown): UserSettings {
     theme: (settings.theme as ThemePreference) ?? "system",
     accentColor: (settings.accentColor as string) ?? "blue",
     profileVisibility: (settings.profileVisibility as ProfileVisibility) ?? {},
+    shareProfileVisits: settings.shareProfileVisits === true,
   };
 }
 
@@ -57,4 +60,4 @@ export const settingsApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useSettingsQuery, useUpdateSettingsMutation } = settingsApi;
+export const { useSettingsQuery, useLazySettingsQuery, useUpdateSettingsMutation } = settingsApi;

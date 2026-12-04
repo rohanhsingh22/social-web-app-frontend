@@ -1,5 +1,6 @@
+import { Button } from "@/components/ui/button";
 import { useId, useRef } from "react";
-import { AudioLines, ChevronDown, Crown, Mic, MicOff } from "lucide-react";
+import { AudioLines, ChevronDown, CircleMinus, Crown, Mic, MicOff } from "lucide-react";
 import { UserAvatar } from "@/components/common/user-avatar";
 import type { HomeMember } from "@/types/domain";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,7 @@ export function HomeCharacterLabel({
     <div
       className={cn(
         homePanelClass,
-        anchored && "w-28 sm:w-36",
+        anchored && "w-32 sm:w-40",
         // Keep the expanded panel clear of the controls near the bottom of Home.
         anchored && expanded && "-translate-y-1/2",
         isSpeaking && "border-[#ffc37a]",
@@ -73,7 +74,9 @@ export function HomeCharacterLabel({
         collapse();
       }}
     >
-      <button
+      <Button
+        variant="plain"
+        size="none"
         ref={triggerRef}
         type="button"
         onClick={() => onToggle(member.userId)}
@@ -84,38 +87,39 @@ export function HomeCharacterLabel({
         className={cn(
           homePanelHeaderClass,
           homePanelDisclosureClass,
-          "gap-1.5 px-2 tracking-normal hover:brightness-110",
+          "gap-2.5 px-2.5 tracking-normal hover:brightness-110",
           isSpeaking && "text-[#ffcf98]",
-          offline && "text-[#c8bcb4]",
         )}
       >
         <span aria-hidden className="shrink-0">
-          <UserAvatar user={member} size={16} fallback="icon" />
+          <UserAvatar user={member} size={28} fallback="icon" />
         </span>
-        <span className="flex min-w-0 flex-1 items-center gap-1 leading-tight">
-          {owner && (
-            <Crown className="size-3 shrink-0 text-[#ffd09b]" aria-hidden />
-          )}
-          <span className="truncate">{member.displayName}</span>
-          {voiceStatus && (
-            <span
-              title={voiceStatus}
-              className={cn(
-                "shrink-0",
-                isSpeaking ? "text-[#b5e2ba]" : "text-[#ffd09b]",
-                microphoneEnabled === false && "text-[#ffb0a0]",
-              )}
-            >
-              <VoiceIcon className="size-3.5" aria-hidden />
+        <span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
+          <span className="flex min-w-0 items-center gap-1">
+            {owner && (
+              <Crown className="size-3 shrink-0 text-[#ffd09b]" aria-hidden />
+            )}
+            <span className="truncate">{member.displayName}</span>
+            {voiceStatus && (
+              <span
+                title={voiceStatus}
+                className={cn(
+                  "shrink-0",
+                  isSpeaking ? "text-[#b5e2ba]" : "text-[#ffd09b]",
+                  microphoneEnabled === false && "text-[#ffb0a0]",
+                )}
+              >
+                <VoiceIcon className="size-3.5" aria-hidden />
+              </span>
+            )}
+          </span>
+          {offline && (
+            <span className="flex items-center gap-1 text-[11px] font-medium tracking-normal text-[#ded3cc]">
+              <CircleMinus className="size-3 shrink-0" aria-hidden />
+              Offline
             </span>
           )}
         </span>
-        {offline && (
-          <span
-            className="size-1.5 shrink-0 rounded-full bg-current"
-            aria-hidden
-          />
-        )}
         <ChevronDown
           className={cn(
             "ml-auto size-3.5 shrink-0 text-[#ffd09b] motion-safe:transition-transform",
@@ -123,7 +127,7 @@ export function HomeCharacterLabel({
           )}
           aria-hidden
         />
-      </button>
+      </Button>
       <div
         id={detailsId}
         ref={detailsRef}

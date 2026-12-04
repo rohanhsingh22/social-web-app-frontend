@@ -8,6 +8,7 @@ import {
 } from "@/lib/normalizers";
 import type {
   Thought,
+  ThoughtAudience,
   ThoughtComment,
   ThoughtCommentPage,
   ThoughtPage,
@@ -15,6 +16,7 @@ import type {
 
 export type CreateThoughtInput = {
   body: string;
+  audience?: ThoughtAudience;
 };
 
 export type ReportThoughtInput = {
@@ -111,11 +113,11 @@ export const thoughtsApi = baseApi.injectEndpoints({
       transformResponse: (response: unknown) => normalizeThought(response),
       invalidatesTags: ["Thoughts"],
     }),
-    updateThought: builder.mutation<Thought, { id: string; body: string }>({
-      query: ({ id, body }) => ({
+    updateThought: builder.mutation<Thought, CreateThoughtInput & { id: string }>({
+      query: ({ id, ...body }) => ({
         url: `/thoughts/${id}`,
         method: "PATCH",
-        body: { body },
+        body,
       }),
       transformResponse: (response: unknown) => normalizeThought(response),
       invalidatesTags: (_result, _error, { id }) => [

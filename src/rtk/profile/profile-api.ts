@@ -32,8 +32,25 @@ export type ProfilePictureInput = {
   avatarKey?: string;
 };
 
+export type ProfileVisitor = {
+  publicUserId: string;
+  displayName: string;
+  visitedAt: string;
+};
+
 export const profileApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    profilePreview: builder.query<Profile, void>({
+      query: () => "/profiles/me/preview",
+      keepUnusedDataFor: 0,
+      transformResponse: normalizeProfile,
+    }),
+    profileVisitors: builder.query<ProfileVisitor[], void>({
+      query: () => "/profiles/me/visitors",
+      keepUnusedDataFor: 0,
+      transformResponse: (response: { data: { visitors: ProfileVisitor[] } }) =>
+        response.data.visitors,
+    }),
     myProfile: builder.query<Profile, void>({
       query: () => "/profiles/me",
       transformResponse: (response: unknown) => normalizeProfile(response),
@@ -82,7 +99,10 @@ export const profileApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useProfilePreviewQuery,
+  useProfileVisitorsQuery,
   useMyProfileQuery,
+  useLazyMyProfileQuery,
   usePublicProfileQuery,
   useUpdateMyProfileMutation,
   useLazyDisplayNameAvailabilityQuery,

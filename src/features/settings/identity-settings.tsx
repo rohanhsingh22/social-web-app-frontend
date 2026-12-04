@@ -6,6 +6,7 @@ import { CharacterPicker } from "@/features/character/character-picker";
 import { WardrobePicker } from "@/features/character/wardrobe-picker";
 import { useMyProfile } from "@/features/profile/api";
 import { SettingsPanel } from "@/features/settings/settings-panel";
+import { HomeDisplaySettings } from "@/features/settings/home-display-settings";
 import { useSelectToliMutation, useTolisQuery } from "@/features/toli/api";
 import {
   PROVIDER_AVATAR_VALUE,
@@ -20,7 +21,7 @@ import {
 } from "@/rtk/character/character-api";
 import { useUpdateProfilePictureMutation } from "@/rtk/profile/profile-api";
 
-export function CharacterSettings() {
+export function CharacterSettings({ userId }: { userId: string }) {
   const catalogQuery = useCharactersQuery();
   const selectionQuery = useMyCharacterQuery();
   const [save, saveState] = useSaveCharacterMutation();
@@ -96,6 +97,7 @@ export function CharacterSettings() {
           )}
         </div>
       </SettingsPanel>
+      <HomeDisplaySettings userId={userId} />
       <SettingsPanel
         title="Wardrobe"
         description="Equip items that appear on your character in Home."

@@ -3,7 +3,7 @@
 // and the invitation/join-request overlays (Phase 13/14).
 const HOME_ERROR_COPY: Record<string, string> = {
   HOME_FULL: "This Home is full — it holds 4 people max.",
-  HOME_INVITES_DISABLED: "This person has turned off Home invitations.",
+  HOME_INVITES_DISABLED: "Home invitations are unavailable for this person.",
   CHANNEL_INVITE_NOT_ALLOWED: "Home actions are unavailable for this person in this channel.",
   ALREADY_IN_HOME: "You're already in a Home.",
   TARGET_ALREADY_IN_HOME: "They're already in a Home.",

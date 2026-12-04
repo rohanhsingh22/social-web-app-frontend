@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Toli } from "@/types/domain";
@@ -19,7 +20,9 @@ export function ToliPicker({
         {tolis.map((toli) => {
           const active = value === toli.id;
           return (
-            <button
+            <Button
+              variant="plain"
+              size="none"
               key={toli.id}
               type="button"
               disabled={disabled}
@@ -44,11 +47,13 @@ export function ToliPicker({
               <span className="mt-1 block text-[11px] text-ink-subtle">
                 {toli.memberCount.toLocaleString()} members
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>
-      <button
+      <Button
+        variant="plain"
+        size="none"
         type="button"
         disabled={disabled}
         onClick={() => onChange(null)}
@@ -58,7 +63,7 @@ export function ToliPicker({
         )}
       >
         Skip — continue without a Toli
-      </button>
+      </Button>
     </div>
   );
 }

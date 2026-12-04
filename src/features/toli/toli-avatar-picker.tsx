@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { Check, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,9 @@ export function ToliAvatarPicker({
         Choose your {toliName} avatar, or keep your login photo.
       </p>
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
+          variant="plain"
+          size="none"
           type="button"
           disabled={disabled}
           onClick={() => onChange(PROVIDER_AVATAR_VALUE)}
@@ -57,13 +60,15 @@ export function ToliAvatarPicker({
           ) : (
             <ImageIcon className="h-5 w-5" aria-hidden />
           )}
-        </button>
+        </Button>
         {avatars.map((key) => {
           const active = value === key;
           const label = key.split("_").pop() ?? key;
           const src = resolveToliAvatarImage(key);
           return (
-            <button
+            <Button
+              variant="plain"
+              size="none"
               key={key}
               type="button"
               disabled={disabled}
@@ -94,7 +99,7 @@ export function ToliAvatarPicker({
                   aria-hidden
                 />
               ) : null}
-            </button>
+            </Button>
           );
         })}
       </div>

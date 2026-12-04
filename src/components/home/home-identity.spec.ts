@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getIdentityCardState } from "./home-identity";
+import { getHomeTitle, getIdentityCardState } from "./home-identity";
 import type { HomeMember } from "@/types/domain";
 
 function member(overrides: Partial<HomeMember> = {}): HomeMember {
@@ -14,6 +14,35 @@ function member(overrides: Partial<HomeMember> = {}): HomeMember {
     ...overrides,
   };
 }
+
+describe("Home title", () => {
+  const rohan = { id: "rohan", displayName: "Rohan" };
+  const guest = { id: "user-2", displayName: "Guest" };
+  const room = {
+    id: "shared-room",
+    ownerId: rohan.id,
+    memberCount: 2,
+    members: [
+      member({ userId: guest.id, displayName: guest.displayName }),
+      member({ userId: rohan.id, displayName: rohan.displayName, role: "OWNER" }),
+    ],
+  };
+
+  it("uses your name when you are alone or hosting", () => {
+    expect(getHomeTitle(null, rohan)).toBe("Rohan's Home");
+    expect(getHomeTitle(room, rohan)).toBe("Rohan's Home");
+  });
+
+  it("shows the host to an invited member and returns to the member's name after they leave", () => {
+    expect(getHomeTitle(room, guest)).toBe("Rohan's Home");
+    expect(getHomeTitle(null, guest)).toBe("Guest's Home");
+  });
+
+  it("uses a neutral title if nobody is signed in or the host is missing", () => {
+    expect(getHomeTitle(null)).toBe("Home");
+    expect(getHomeTitle({ ...room, members: [room.members[0]] }, guest)).toBe("Home");
+  });
+});
 
 describe("identity card state (spec §22)", () => {
   it("marks self with profile-only actions", () => {

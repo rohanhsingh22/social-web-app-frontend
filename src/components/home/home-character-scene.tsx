@@ -32,6 +32,7 @@ import { HomeAmbientAudio } from "./HomeAmbientAudio";
 import { HomePerfProbe } from "./HomePerfProbe";
 import { defaultHomeWorld } from "./HomeThemeResolver";
 import type { HomeWorldTheme } from "./home-world-types";
+import type { HomeDisplayPreferences } from "./home-display-preferences";
 import {
   useAccentColor,
   usePrefersReducedMotion,
@@ -43,10 +44,12 @@ function CameraRig({
   camera,
   slots,
   animate,
+  rendering,
 }: {
   camera: HomeCamera;
   slots: HomeCharacterSlot[];
   animate: boolean;
+  rendering: boolean;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const { width, height } = useThree((s) => s.size);
@@ -64,8 +67,8 @@ function CameraRig({
   );
 
   useEffect(() => {
-    invalidate();
-  }, [animate, camera, distance, invalidate]);
+    if (rendering) invalidate();
+  }, [animate, camera, distance, invalidate, rendering]);
 
   useFrame((state, delta) => {
     const perspective = state.camera as PerspectiveCamera;
@@ -180,17 +183,21 @@ function HomeStageFallback({
 // with stable member identity, responsive layout, and offline/speaking
 // states. Voice activity is keyed by member ID.
 export function HomeCharacterScene({
+  active,
   members,
   speakingIds = [],
   microphones,
   worldTheme,
   accentColor,
+  display,
 }: {
+  active: boolean;
   members: HomeMember[];
   speakingIds?: string[];
   microphones?: ReadonlyMap<string, boolean>;
   worldTheme?: HomeWorldTheme;
   accentColor?: string;
+  display: HomeDisplayPreferences;
 }) {
   const compact = useCompactStage();
   // Duplicate identities collapse React keys and stack models at one slot.
@@ -207,22 +214,29 @@ export function HomeCharacterScene({
     });
   }, [members]);
   const layout = getHomeCharacterLayout(uniqueMembers.length, { compact });
-  const camera = getHomeCamera(uniqueMembers.length, { compact });
+  const wide = display.camera === "wide";
+  const camera = useMemo(
+    () => getHomeCamera(uniqueMembers.length, { compact, wide }),
+    [uniqueMembers.length, compact, wide],
+  );
   const speaking = new Set(speakingIds);
-  const reducedMotion = usePrefersReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const reducedMotion = prefersReducedMotion || !display.motion;
   const tabVisible = useTabVisible();
+  const rendering = active && tabVisible;
   const animate = !reducedMotion && uniqueMembers.length > 0;
+  const animateRoster = rendering && animate;
   const rosterInput = useMemo(
-    () => ({ members: uniqueMembers, compact, animate }),
-    [uniqueMembers, compact, animate],
+    () => ({ members: uniqueMembers, compact, animateRoster }),
+    [uniqueMembers, compact, animateRoster],
   );
   const [roster, setRoster] = useState(() => ({
     input: rosterInput,
-    slots: updateHomeCharacterSlots([], uniqueMembers, layout, animate),
+    slots: updateHomeCharacterSlots([], uniqueMembers, layout, animateRoster),
   }));
   let slots = roster.slots;
   if (roster.input !== rosterInput) {
-    slots = updateHomeCharacterSlots(slots, uniqueMembers, layout, animate);
+    slots = updateHomeCharacterSlots(slots, uniqueMembers, layout, animateRoster);
     setRoster({ input: rosterInput, slots });
   }
   const removeExitedCharacter = useCallback((userId: string) => {
@@ -296,15 +310,16 @@ export function HomeCharacterScene({
           stacking context so they can never cover page chrome. */}
       <div className="relative isolate h-full overflow-hidden">
         <Canvas
-          shadows
+          shadows={display.shadows}
           dpr={compact ? [1, 1.35] : [1, 1.75]}
-          frameloop={tabVisible ? (animate ? "always" : "demand") : "never"}
+          frameloop={rendering ? (animate ? "always" : "demand") : "never"}
         >
           <HomeWorld
             theme={theme}
             accentColor={accent}
             reducedMotion={reducedMotion}
             compact={compact}
+            display={display}
           >
             {slots.map(({ member, position, scale, arriving, leaving }) => (
               <HomeCharacterPresence
@@ -324,8 +339,8 @@ export function HomeCharacterScene({
               />
             ))}
           </HomeWorld>
-          <CameraRig camera={camera} slots={slots} animate={animate} />
-          {import.meta.env.DEV && animate && tabVisible && <HomePerfProbe />}
+          <CameraRig camera={camera} slots={slots} animate={animate} rendering={rendering} />
+          {import.meta.env.DEV && animate && rendering && <HomePerfProbe />}
         </Canvas>
         <div
           aria-hidden
@@ -338,7 +353,7 @@ export function HomeCharacterScene({
         {uniqueMembers.length > 0 && labelTargets.size === 0 && (
           <HomeCharacterLoading />
         )}
-        <HomeAmbientAudio theme={theme} />
+        {active && <HomeAmbientAudio theme={theme} />}
         {/* The scene supplies the anchors. The labels keep the app's router and store. */}
         {uniqueMembers.map((member) => {
           const target = labelTargets.get(member.userId);

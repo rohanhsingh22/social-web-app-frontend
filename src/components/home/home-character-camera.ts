@@ -73,21 +73,13 @@ const COMPACT_CAMERAS: Record<number, HomeCamera> = {
 
 export function getHomeCamera(
   memberCount: number,
-  options?: { compact?: boolean },
+  options?: { compact?: boolean; wide?: boolean },
 ): HomeCamera {
   const cameras = options?.compact ? COMPACT_CAMERAS : FULL_CAMERAS;
   const clamped = Math.min(Math.max(Math.round(memberCount) || 1, 1), 4);
   const camera = cameras[clamped];
 
-  return (
-    camera ?? {
-      position: [0, 1.5, 5] as [number, number, number],
-      target: [0, 1.2, 0] as [number, number, number],
-      fov: 40,
-      minDistance: 3,
-      maxDistance: 9,
-    }
-  );
+  return options?.wide ? { ...camera, fov: camera.fov + 10 } : camera;
 }
 
 export function fitHomeCameraDistance(

@@ -3,21 +3,24 @@ import { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { setThemeMode } from "@/store/ui-slice";
 import { Button } from "@/components/ui/button";
+import { useAuthSession } from "@/features/auth/api";
 import type { AppDispatch, RootState } from "@/store/store";
-import type { ThemeMode } from "@/lib/theme";
+import { writeStoredTheme, type ThemeMode } from "@/lib/theme";
 import { useUpdateSettingsMutation } from "@/rtk/settings/settings-api";
 
 export function useThemeMode() {
-  const mode = useSelector((state: RootState) => state.ui.theme.mode);
+  const { mode, accent } = useSelector((state: RootState) => state.ui.theme);
+  const { data: session } = useAuthSession();
   const dispatch = useDispatch<AppDispatch>();
   const [updateSettings] = useUpdateSettingsMutation();
 
   const setMode = useCallback(
     (newMode: ThemeMode) => {
       dispatch(setThemeMode(newMode));
-      updateSettings({ theme: newMode });
+      writeStoredTheme({ mode: newMode, accent });
+      if (session) void updateSettings({ theme: newMode });
     },
-    [dispatch, updateSettings],
+    [accent, dispatch, session, updateSettings],
   );
 
   return { mode, setMode };

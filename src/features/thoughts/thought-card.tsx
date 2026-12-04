@@ -35,7 +35,9 @@ import {
   useUnshareThoughtMutation,
   useUpdateThoughtMutation,
 } from "@/features/thoughts/api";
-import type { Thought } from "@/types/domain";
+import type { Thought, ThoughtAudience } from "@/types/domain";
+import { Select } from "@/components/ui/select";
+import { ThoughtAudienceSelect } from "./thought-audience-select";
 import type { ThoughtCardPatch } from "@/features/thoughts/thought-patch";
 
 const REPORT_REASONS = [
@@ -82,6 +84,7 @@ export function ThoughtCard({
   const [reported, setReported] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editBody, setEditBody] = useState(thought.body);
+  const [editAudience, setEditAudience] = useState<ThoughtAudience>(thought.audience ?? "public");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const busy =
@@ -160,13 +163,15 @@ export function ThoughtCard({
     if (!body || busy) {
       return;
     }
-    await updateThought({ id: thought.id, body }).unwrap();
+    const result = await updateThought({ id: thought.id, body, audience: editAudience });
+    if ("error" in result) return;
     setEditing(false);
-    onPatch?.(thought.id, { type: "edit", body });
+    onPatch?.(thought.id, { type: "edit", body, audience: editAudience });
   }
 
   function openEditor() {
     setEditBody(thought.body);
+    setEditAudience(thought.audience ?? "public");
     setEditing(true);
     setConfirmingDelete(false);
   }
@@ -188,14 +193,16 @@ export function ThoughtCard({
       <article className="rounded-xl border border-line bg-surface px-4 py-3.5">
         <p className="text-sm text-ink-muted">
           You hid this thought.{" "}
-          <button
+          <Button
+            variant="plain"
+            size="none"
             type="button"
             disabled={busy}
             onClick={() => void toggleHidden(false)}
             className="font-semibold text-brand hover:underline disabled:opacity-50"
           >
             Undo
-          </button>
+          </Button>
         </p>
       </article>
     );
@@ -218,13 +225,15 @@ export function ThoughtCard({
         />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2">
-            <button
+            <Button
+              variant="plain"
+              size="none"
               type="button"
               onClick={openProfile}
               className="max-w-full truncate rounded-sm text-[15px] font-semibold text-ink hover:underline focus-visible:outline-2 focus-visible:outline-brand-ink"
             >
               {thought.author.displayName}
-            </button>
+            </Button>
             {thought.author.toli ? (
               <ToliBadge name={thought.author.toli.name} />
             ) : null}
@@ -240,6 +249,9 @@ export function ThoughtCard({
             >
               {formatThoughtTime(thought.createdAt)}
             </time>
+            {thought.audience === "connections" && (
+              <span className="text-xs text-ink-muted">Connections only</span>
+            )}
           </p>
         </div>
         <DropdownMenu>
@@ -323,6 +335,10 @@ export function ThoughtCard({
             aria-label="Edit thought"
             onChange={(event) => setEditBody(event.target.value)}
           />
+          <ThoughtAudienceSelect value={editAudience} onChange={setEditAudience} disabled={busy} />
+          {updateState.isError && (
+            <p role="alert" className="text-sm text-danger-ink">Couldn't save your thought. Try again.</p>
+          )}
           <div className="flex gap-2">
             <Button
               type="button"
@@ -459,10 +475,10 @@ export function ThoughtCard({
       {reporting && !reported ? (
         <div className="mt-3 grid gap-2 rounded-xl bg-surface-muted p-3">
           <div className="flex items-center gap-2">
-            <select
+            <Select
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              className="h-9 flex-1 rounded-full border border-line bg-surface px-3 text-sm text-ink"
+              containerClassName="flex-1"
               aria-label="Report reason"
             >
               {REPORT_REASONS.map((option) => (
@@ -470,7 +486,7 @@ export function ThoughtCard({
                   {option.replaceAll("_", " ")}
                 </option>
               ))}
-            </select>
+            </Select>
             <Button
               type="button"
               size="sm"

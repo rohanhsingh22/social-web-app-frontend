@@ -1,3 +1,4 @@
+import { sectionScroller } from "@/components/layout/workspace-scroll";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, MessageCircle } from "lucide-react";
@@ -44,10 +45,7 @@ export function ThoughtThread() {
 
   useEffect(() => {
     setExtra(null);
-    scrollRef.current?.scrollTo({ top: 0 });
-    if (!window.matchMedia("(min-width: 64rem)").matches) {
-      window.scrollTo({ top: 0 });
-    }
+    sectionScroller(scrollRef.current)?.scrollTo({ top: 0 });
   }, [id]);
 
   if (!isLoggedIn) {

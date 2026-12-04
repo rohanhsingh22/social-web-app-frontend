@@ -1,4 +1,4 @@
-import type { Thought } from "@/types/domain";
+import type { Thought, ThoughtAudience } from "@/types/domain";
 
 export type ThoughtCardPatch =
   | { type: "like" }
@@ -8,7 +8,7 @@ export type ThoughtCardPatch =
   | { type: "hide" }
   | { type: "unhide" }
   | { type: "delete" }
-  | { type: "edit"; body: string };
+  | { type: "edit"; body: string; audience?: ThoughtAudience };
 
 // Applies a card action to a locally cached thought (the `older` pages held
 // outside RTK Query). Base-query items self-heal through tag invalidation;
@@ -50,7 +50,7 @@ export function applyThoughtPatch(thought: Thought, patch: ThoughtCardPatch): Th
     case "unhide":
       return { ...thought, viewer: { ...thought.viewer, hidden: false } };
     case "edit":
-      return { ...thought, body: patch.body };
+      return { ...thought, body: patch.body, audience: patch.audience ?? thought.audience };
     case "delete":
       return thought;
   }

@@ -76,13 +76,15 @@ export function HomeControls({ voice }: { voice: HomeVoiceContextValue }) {
         >
           {homeErrorMessage(voice.error)}{" "}
           {voiceFailed && (
-            <button
+            <Button
+              variant="plain"
+              size="none"
               type="button"
               className="font-semibold underline"
               onClick={() => voice.retry()}
             >
               Retry
-            </button>
+            </Button>
           )}
         </p>
       )}
