@@ -59,7 +59,7 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
   return (
     <aside
       aria-labelledby="home-connections-title"
-      className={`absolute left-4 top-4 z-10 w-44 max-w-[calc(100%_-_2rem)] sm:left-7 sm:top-6 sm:w-[12.5rem] ${homePanelClass}`}
+      className={homePanelClass}
     >
       <h2
         id="home-connections-title"

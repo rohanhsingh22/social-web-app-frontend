@@ -1,4 +1,15 @@
-import type { HomeMember } from "@/types/domain";
+import type { HomeMember, HomeState } from "@/types/domain";
+
+export function getHomeTitle(
+  home: HomeState | null,
+  viewer?: { id: string; displayName?: string },
+): string {
+  const host = home?.members.find((member) => member.userId === home.ownerId);
+  const viewerIsHost = !home || home.ownerId === viewer?.id;
+  const displayName = host?.displayName.trim() ||
+    (viewerIsHost ? viewer?.displayName?.trim() : undefined);
+  return displayName ? `${displayName}'s Home` : "Home";
+}
 
 // Identity-card state derivation (spec §22, Phase 7).
 // Pure decision table over AUTHORITATIVE server signals — the card never

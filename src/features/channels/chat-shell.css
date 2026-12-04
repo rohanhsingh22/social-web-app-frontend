@@ -1,41 +1,37 @@
+.desktop-content:has(> .channel-chat-workspace) {
+  overflow: clip;
+}
+
+.channel-chat-scroll {
+  overflow: hidden auto;
+  overscroll-behavior: none;
+}
+
+.channel-chat-scroll:focus-visible {
+  outline: 2px solid var(--brand-ink);
+  outline-offset: -2px;
+}
+
 .chat-background {
-  --chat-base: #f7f8fb;
-  --chat-indigo: #eef0f8;
-  --chat-lavender: #f3f0f7;
-  --chat-cyan: #eef4f6;
-  --chat-chrome: rgb(255 255 255 / 62%);
-  --chat-panel: rgb(255 255 255 / 40%);
-  --chat-border: #dce0ee;
-  --chat-bubble: rgb(255 255 255 / 94%);
-  --chat-shadow: rgb(37 42 87 / 8%);
-  --chat-own: color-mix(in srgb, var(--brand) 12%, #fff);
-  --chat-own-border: color-mix(in srgb, var(--brand) 23%, #fff);
-  background:
-    radial-gradient(ellipse at 12% 12%, var(--chat-indigo), transparent 57%),
-    radial-gradient(ellipse at 90% 30%, var(--chat-lavender), transparent 55%),
-    radial-gradient(ellipse at 80% 100%, var(--chat-cyan), transparent 58%),
-    var(--chat-base);
+  --chat-chrome: var(--surface);
+  --chat-panel: var(--surface-muted);
+  --chat-border: var(--line);
+  --chat-bubble: var(--surface);
+  --chat-shadow: rgb(18 24 46 / 8%);
+  --chat-own: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  --chat-own-border: color-mix(in srgb, var(--brand) 26%, var(--line));
+  background: var(--background);
 }
 
 .dark .chat-background {
-  --chat-base: #141826;
-  --chat-indigo: #191e31;
-  --chat-lavender: #1c1b2b;
-  --chat-cyan: #171f2c;
-  --chat-chrome: rgb(18 22 37 / 75%);
-  --chat-panel: rgb(15 19 33 / 45%);
-  --chat-border: #343a50;
-  --chat-bubble: #242a40;
   --chat-shadow: rgb(3 6 16 / 24%);
-  --chat-own: color-mix(in srgb, var(--brand) 25%, #202337);
-  --chat-own-border: color-mix(in srgb, var(--brand) 42%, #272b40);
+  --chat-own: color-mix(in srgb, var(--brand) 18%, var(--surface));
 }
 
 .channel-chat-header,
 .channel-chat-footer {
   border-color: var(--chat-border);
   background: var(--chat-chrome);
-  backdrop-filter: blur(16px);
 }
 
 .channel-chat-roster {
@@ -46,6 +42,43 @@
 .channel-chat-empty {
   border-color: var(--chat-border);
   background: var(--chat-chrome);
+}
+
+.broadcast-empty-room {
+  background: radial-gradient(ellipse at center top, var(--brand-soft), transparent 75%), var(--surface);
+}
+
+.broadcast-empty-room > div:first-child {
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+}
+
+.broadcast-discovery-link {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.6rem;
+  color: var(--brand-ink);
+  transition: background-color 160ms ease;
+}
+
+.broadcast-discovery-link:hover,
+.broadcast-discovery-link:focus-visible {
+  background: var(--surface-hover);
+}
+
+.broadcast-discovery-link strong,
+.broadcast-discovery-link small {
+  display: block;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.broadcast-discovery-link small {
+  color: var(--ink-muted);
+  font-size: 0.75rem;
 }
 
 .channel-chat-date::before,

@@ -1,5 +1,4 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
-import { AppShell } from "@/components/layout/app-shell";
 import { cn } from "@/lib/utils";
 
 export function SectionPage({
@@ -16,27 +15,20 @@ export function SectionPage({
   children: ReactNode;
 }) {
   return (
-    <AppShell>
-      <div className="lg:h-full lg:overflow-hidden">
-        <div className="mx-auto flex max-w-[66rem] flex-col px-4 pb-7 pt-5 sm:px-7 md:pt-8 lg:h-full lg:min-h-0 lg:px-8 lg:pb-3">
-          <header className="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line pb-4 md:mb-6">
-            <div>
-              <h1
-                id={titleId}
-                className="text-2xl font-semibold tracking-tight md:text-[28px]"
-              >
-                {title}
-              </h1>
-              {description && (
-                <p className="mt-1 text-sm text-ink-muted">{description}</p>
-              )}
-            </div>
-            {action}
-          </header>
-          {children}
-        </div>
+    <div className="lg:h-full lg:overflow-hidden">
+      <div className="mx-auto flex max-w-[66rem] flex-col px-4 pb-7 pt-5 sm:px-7 md:pt-8 lg:h-full lg:min-h-0 lg:px-8 lg:pb-3">
+        <header className="workspace-heading mb-5 flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3 md:mb-6">
+          <div>
+            <h1 id={titleId}>{title}</h1>
+            {description && (
+              <p>{description}</p>
+            )}
+          </div>
+          {action}
+        </header>
+        {children}
       </div>
-    </AppShell>
+    </div>
   );
 }
 

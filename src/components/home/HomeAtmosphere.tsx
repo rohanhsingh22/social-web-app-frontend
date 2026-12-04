@@ -9,11 +9,13 @@ export function HomeAtmosphere({
   accentColor,
   reducedMotion = false,
   compact = false,
+  showShadows = true,
 }: {
   theme: HomeWorldTheme;
   accentColor: string;
   reducedMotion?: boolean;
   compact?: boolean;
+  showShadows?: boolean;
 }) {
   const fog = theme.atmosphere.fog;
   // Every particle entry renders (kinds: sparkles, pollen-drift, snow, …).
@@ -39,7 +41,7 @@ export function HomeAtmosphere({
             color={p.color === "accent" ? accentColor : (p.color ?? accentColor)}
           />
         ))}
-      {shadows !== false && (
+      {showShadows && shadows !== false && (
         <ContactShadows
           position={[0, 0.01, 0]}
           scale={10}

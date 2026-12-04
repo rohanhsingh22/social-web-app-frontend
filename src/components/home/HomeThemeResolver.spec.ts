@@ -10,15 +10,16 @@ import {
 import { DEFAULT_HIROTOLI_WORLD } from "./home-default-theme";
 
 describe("HomeThemeResolver event-readiness", () => {
-  it("returns the permanent HiRotoli Rooftop default with no layers", () => {
+  it("returns the Hangar default without an image sky when no layers are active", () => {
     expect(resolveHomeTheme([])).toEqual(DEFAULT_HIROTOLI_WORLD);
-    expect(resolveHomeTheme([]).id).toBe("hirotoli-rooftop");
+    expect(resolveHomeTheme([]).id).toBe("hirotoli-hangar");
+    expect(resolveHomeTheme([]).environment.sky).toBeUndefined();
   });
 
   it("never lets UI color mode change the 3D world (spec §19)", () => {
-    expect(defaultHomeWorld().id).toBe("hirotoli-rooftop");
-    expect(defaultWorldForColorMode("dark").id).toBe("hirotoli-rooftop");
-    expect(defaultWorldForColorMode("light").id).toBe("hirotoli-rooftop");
+    expect(defaultHomeWorld().id).toBe("hirotoli-hangar");
+    expect(defaultWorldForColorMode("dark").id).toBe("hirotoli-hangar");
+    expect(defaultWorldForColorMode("light").id).toBe("hirotoli-hangar");
   });
 
   it("adds an event layer without rewriting HomeWorld", () => {
@@ -87,11 +88,11 @@ describe("HomeThemeResolver event-readiness", () => {
   it("prefers the valid server theme, falls back on corrupt payloads", () => {
     const serverTheme = {
       ...JSON.parse(JSON.stringify(DEFAULT_HIROTOLI_WORLD)),
-      id: "hirotoli-rooftop",
+      id: "hirotoli-village",
     };
     expect(
       resolveServerTheme({ theme: serverTheme, activeLayers: [] }).id,
-    ).toBe("hirotoli-rooftop");
+    ).toBe("hirotoli-village");
     // Corrupt server theme -> local resolution -> permanent default.
     expect(resolveServerTheme({ theme: { id: 42 }, activeLayers: [] })).toEqual(
       DEFAULT_HIROTOLI_WORLD,
@@ -100,5 +101,23 @@ describe("HomeThemeResolver event-readiness", () => {
     expect(isHomeWorldTheme(serverTheme)).toBe(true);
     expect(isHomeWorldTheme({ ...serverTheme, environment: null })).toBe(false);
     expect(isHomeWorldTheme({ id: 42 })).toBe(false);
+  });
+
+  it("replaces a resolved rooftop from an older API and reapplies active events", () => {
+    const theme = resolveServerTheme({
+      theme: {
+        ...DEFAULT_HIROTOLI_WORLD,
+        id: "hirotoli-rooftop",
+        environment: { sky: { url: "/hirotoli/home/rooftop-skyline.webp", kind: "image" } },
+      },
+      activeLayers: [{
+        id: "warm-lighting",
+        priority: 1,
+        lighting: { ambient: { color: "#ffd099", intensity: 0.8 } },
+      }],
+    });
+    expect(theme.id).toBe("hirotoli-hangar");
+    expect(theme.environment.sky).toBeUndefined();
+    expect(theme.lighting.ambient.color).toBe("#ffd099");
   });
 });

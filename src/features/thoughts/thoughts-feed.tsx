@@ -1,3 +1,4 @@
+import { sectionScroller } from "@/components/layout/workspace-scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Flame,
@@ -128,10 +129,7 @@ export function ThoughtsFeed() {
     setNextPage(null);
     setFetching(false);
     setPageFailed(false);
-    scrollRef.current?.scrollTo({ top: 0 });
-    if (!window.matchMedia("(min-width: 64rem)").matches) {
-      window.scrollTo({ top: 0 });
-    }
+    sectionScroller(scrollRef.current)?.scrollTo({ top: 0 });
   }, [tab]);
 
   // Guards lazy responses that land after a tab switch so page N of one
@@ -272,7 +270,7 @@ export function ThoughtsFeed() {
           if (entry?.isIntersecting) void loadMoreRef.current();
         },
         {
-          root: desktopFeed.matches ? scrollRef.current : null,
+          root: sectionScroller(scrollRef.current),
           rootMargin: "0px 0px 480px",
         },
       );
@@ -313,14 +311,6 @@ export function ThoughtsFeed() {
     return <ThoughtsSignIn loading={authQuery.isLoading} />;
   }
 
-  // Current scroll offset: body scroll on mobile, feed container on desktop.
-  function scrollerTop() {
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      return window.scrollY;
-    }
-    return scrollRef.current?.scrollTop ?? 0;
-  }
-
   async function refreshFeed() {
     if (refreshing || active.isLoading) {
       return;
@@ -329,7 +319,7 @@ export function ThoughtsFeed() {
     setPageFailed(false);
     setOlder([]);
     setNextPage(null);
-    scrollRef.current?.scrollTo({ top: 0 });
+    sectionScroller(scrollRef.current)?.scrollTo({ top: 0 });
     try {
       await active.refetch();
     } finally {
@@ -352,7 +342,7 @@ export function ThoughtsFeed() {
     }
     const dy = currentY - startY;
     // Only stretch while pinned to the very top; otherwise let the list scroll.
-    if (dy > 0 && scrollerTop() <= 0) {
+    if (dy > 0 && (sectionScroller(scrollRef.current)?.scrollTop ?? 0) <= 0) {
       setPull(Math.min(dy * 0.5, PULL_MAX));
     } else {
       setPull(0);
@@ -399,10 +389,10 @@ export function ThoughtsFeed() {
         </Button>
       }
     >
-      <div className="grid min-w-0 gap-4 md:grid-cols-[11.5rem_minmax(0,1fr)] md:gap-6 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:gap-8">
+      <div className="mx-auto flex w-full max-w-[50rem] min-w-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
         <nav
           aria-label="Thought feeds"
-          className="sticky top-0 z-10 flex min-w-0 gap-0.5 self-start rounded-xl border border-line bg-surface p-1 md:top-4 md:grid md:gap-1 md:border-0 md:bg-transparent md:p-0 lg:static"
+          className="sticky top-0 z-10 flex min-w-0 shrink-0 gap-1 rounded-xl border border-line bg-surface p-1 lg:static"
         >
           {TABS.map(({ id, label, icon: Icon }) => {
             const next = new URLSearchParams(params);
@@ -414,7 +404,7 @@ export function ThoughtsFeed() {
                 to={{ search: next.toString() }}
                 aria-current={tab === id ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-1.5 py-2 text-xs font-semibold transition-colors md:justify-start md:px-3 md:text-sm",
+                  "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-1 py-2 text-center text-xs font-semibold transition-colors sm:px-3 sm:text-sm",
                   tab === id
                     ? "bg-brand-soft text-brand-ink"
                     : "text-ink-muted hover:bg-surface-hover hover:text-ink",
@@ -427,33 +417,9 @@ export function ThoughtsFeed() {
           })}
         </nav>
 
-        <section className="min-w-0 lg:flex lg:min-h-0 lg:flex-col">
-          <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <h2
-              id="thought-feed-title"
-              className="text-xl font-semibold tracking-tight"
-            >
-              {feed.label}
-            </h2>
-            <Button
-              type="button"
-              variant="outline"
-              className="settings-action"
-              onClick={() => void refreshFeed()}
-              disabled={refreshing || active.isLoading}
-              aria-label="Refresh feed"
-            >
-              <RefreshCw
-                className={cn(
-                  "size-4",
-                  refreshing && "motion-safe:animate-spin",
-                )}
-                aria-hidden
-              />
-              Refresh
-            </Button>
-          </div>
-          <div className="mb-3 grid shrink-0 grid-cols-2 items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2 sm:flex sm:flex-wrap sm:px-4">
+        <section className="min-w-0 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+          <h2 id="thought-feed-title" className="sr-only">{feed.label}</h2>
+          <div className="mb-3 flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 sm:px-4">
             <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-muted sm:flex-row sm:items-center sm:gap-2">
               Sort
               <Select
@@ -489,6 +455,23 @@ export function ThoughtsFeed() {
                 </Select>
               </label>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              className="settings-action ml-auto self-end sm:self-center"
+              onClick={() => void refreshFeed()}
+              disabled={refreshing || active.isLoading}
+              aria-label="Refresh feed"
+            >
+              <RefreshCw
+                className={cn(
+                  "size-4",
+                  refreshing && "motion-safe:animate-spin",
+                )}
+                aria-hidden
+              />
+              Refresh
+            </Button>
             {isFiltering && (
               <span className="col-span-2 text-xs text-ink-muted" role="status">
                 {visible.length} loaded{" "}

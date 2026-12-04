@@ -1,3 +1,4 @@
+import { sectionScroller } from "@/components/layout/workspace-scroll";
 import {
   useEffect,
   useRef,
@@ -87,9 +88,7 @@ function ConnectionsContent() {
     sections.find(({ id }) => id === params.get("section")) ?? sections[0];
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
-    if (!window.matchMedia("(min-width: 64rem)").matches)
-      window.scrollTo({ top: 0 });
+    sectionScroller(scrollRef.current)?.scrollTo({ top: 0 });
   }, [section.id]);
 
   return (

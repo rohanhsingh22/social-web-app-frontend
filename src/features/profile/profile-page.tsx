@@ -1,3 +1,4 @@
+import { sectionScroller } from "@/components/layout/workspace-scroll";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Html } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
@@ -19,7 +20,6 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CharacterAvatar } from "@/components/character/avatar";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ProfileAvatar } from "@/components/common/user-profile-menu";
-import { AppShell } from "@/components/layout/app-shell";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -115,7 +115,7 @@ function ProfileIdentity({
   return (
     <section
       aria-label="Profile identity"
-      className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+      className="profile-identity-panel flex flex-col gap-4 rounded-xl border border-line p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
     >
       <div className="flex min-w-0 items-center gap-3.5">
         <ProfileAvatar
@@ -343,10 +343,7 @@ function ProfileContent({
     sections[0];
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
-    if (!window.matchMedia("(min-width: 64rem)").matches) {
-      window.scrollTo({ top: 0 });
-    }
+    sectionScroller(scrollRef.current)?.scrollTo({ top: 0 });
   }, [selected.id]);
 
   return (
@@ -491,67 +488,63 @@ export function ProfilePage() {
     !isOwn && (status === 403 || status === 404 || status === 410);
 
   return (
-    <AppShell>
-      <div className="lg:h-full lg:overflow-hidden">
-        <div className="mx-auto max-w-[66rem] px-4 pb-7 pt-5 sm:px-7 md:pt-8 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:px-8 lg:pb-3">
-          <header className="mb-5 shrink-0 border-b border-line pb-4 md:mb-6">
-            <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">
-              Profile
-            </h1>
-          </header>
-          {authQuery.isLoading ||
-          (session &&
-            !profile &&
-            (query.isFetching || query.isUninitialized)) ? (
-            <div className="grid gap-5" role="status">
-              <span className="sr-only">Loading profile</span>
-              <Skeleton className="h-28 rounded-xl" />
-              <div className="grid gap-6 md:grid-cols-[10rem_minmax(0,1fr)]">
-                <Skeleton className="h-10 rounded-xl md:h-32" />
-                <Skeleton className="h-56 rounded-xl" />
-              </div>
+    <div className="lg:h-full lg:overflow-hidden">
+      <div className="mx-auto max-w-[66rem] px-4 pb-7 pt-5 sm:px-7 md:pt-8 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:px-8 lg:pb-3">
+        <header className="workspace-heading mb-5 shrink-0 md:mb-6">
+          <h1>Profile</h1>
+        </header>
+        {authQuery.isLoading ||
+        (session &&
+          !profile &&
+          (query.isFetching || query.isUninitialized)) ? (
+          <div className="grid gap-5" role="status">
+            <span className="sr-only">Loading profile</span>
+            <Skeleton className="h-28 rounded-xl" />
+            <div className="grid gap-6 md:grid-cols-[10rem_minmax(0,1fr)]">
+              <Skeleton className="h-10 rounded-xl md:h-32" />
+              <Skeleton className="h-56 rounded-xl" />
             </div>
-          ) : !session ? (
-            <SettingsPanel title="Sign in to view profiles">
-              <div className="p-4">
-                <Button asChild size="sm" className={PROFILE_ACTION}>
-                  <Link to="/login">Sign in</Link>
-                </Button>
-              </div>
-            </SettingsPanel>
-          ) : unavailable ? (
-            <SettingsPanel
-              title={status === 403 ? "Private profile" : "Profile unavailable"}
-            >
-              <p className="flex items-center gap-2 px-4 py-3.5 text-sm text-ink-muted">
-                <LockKeyhole className="size-4 shrink-0" aria-hidden /> This
-                profile isn’t available to view.
-              </p>
-            </SettingsPanel>
-          ) : profile ? (
-            <ProfileContent
-              key={isOwn ? "self" : publicUserId}
-              profile={profile}
-              isOwn={isOwn}
-              publicUserId={publicUserId}
-            />
-          ) : (
-            <SettingsPanel title="Couldn’t load this profile">
-              <div className="p-4">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className={PROFILE_ACTION}
-                  onClick={() => void query.refetch()}
-                >
-                  Try again
-                </Button>
-              </div>
-            </SettingsPanel>
-          )}
-        </div>
+          </div>
+        ) : !session ? (
+          <SettingsPanel title="Sign in to view profiles">
+            <div className="p-4">
+              <Button asChild size="sm" className={PROFILE_ACTION}>
+                <Link to="/login">Sign in</Link>
+              </Button>
+            </div>
+          </SettingsPanel>
+        ) : unavailable ? (
+          <SettingsPanel
+            title={status === 403 ? "Private profile" : "Profile unavailable"}
+          >
+            <p className="flex items-center gap-2 px-4 py-3.5 text-sm text-ink-muted">
+              <LockKeyhole className="size-4 shrink-0" aria-hidden /> This
+              profile isn’t available to view.
+            </p>
+          </SettingsPanel>
+        ) : profile ? (
+          <ProfileContent
+            key={isOwn ? "self" : publicUserId}
+            profile={profile}
+            isOwn={isOwn}
+            publicUserId={publicUserId}
+          />
+        ) : (
+          <SettingsPanel title="Couldn’t load this profile">
+            <div className="p-4">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className={PROFILE_ACTION}
+                onClick={() => void query.refetch()}
+              >
+                Try again
+              </Button>
+            </div>
+          </SettingsPanel>
+        )}
       </div>
-    </AppShell>
+    </div>
   );
 }

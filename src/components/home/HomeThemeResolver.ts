@@ -147,7 +147,13 @@ export type ServerThemePayload = {
  * rewriting HomeWorld (exit criteria).
  */
 export function resolveServerTheme(payload: ServerThemePayload): HomeWorldTheme {
-  if (payload && isHomeWorldTheme(payload.theme)) {
+  // During rollout an older API can still resolve the rooftop. Reapply its
+  // active events to the hangar so the previous default image stays retired.
+  if (
+    payload &&
+    isHomeWorldTheme(payload.theme) &&
+    payload.theme.id !== "hirotoli-rooftop"
+  ) {
     return payload.theme;
   }
   const layers =

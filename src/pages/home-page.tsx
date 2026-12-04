@@ -2,15 +2,23 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useRef,
   useState,
   type Dispatch,
   type SetStateAction,
 } from "react";
 import { Link } from "react-router-dom";
-import { AppShell } from "@/components/layout/app-shell";
+import { DoorOpen, Shirt, UsersRound } from "lucide-react";
 import { HomeConnectionsPanel } from "@/components/home/home-connections-panel";
 import { HomeControls } from "@/components/home/home-controls";
 import { resolveServerTheme } from "@/components/home/HomeThemeResolver";
+import { DEFAULT_HIROTOLI_WORLD } from "@/components/home/home-default-theme";
+import { getHomeTitle } from "@/components/home/home-identity";
+import {
+  hangarLighting,
+  useHomeDisplayPreferences,
+  type HomeDisplayPreferences,
+} from "@/components/home/home-display-preferences";
 import { HomeVoiceProvider } from "@/features/home/voice/home-voice-context";
 import { useHomeVoiceContext } from "@/features/home/voice/use-home-voice-context";
 import { Button } from "@/components/ui/button";
@@ -23,6 +31,7 @@ import {
 } from "@/rtk/character/character-api";
 import type { HomeMember } from "@/types/domain";
 import type { HomeWorldTheme } from "@/components/home/home-world-types";
+import "./home-page.css";
 
 const HomeStage = lazy(() =>
   import("@/components/home/home-character-scene").then((module) => ({
@@ -30,18 +39,20 @@ const HomeStage = lazy(() =>
   })),
 );
 
-const actionClass =
-  "rounded-lg bg-[#efa84d] px-3 text-[#24170b] shadow-none hover:bg-[#ffd08c] sm:px-4";
 const noMembers: HomeMember[] = [];
 
 function Stage({
+  active,
   members,
   worldTheme,
+  display,
   speakingIds,
   microphones,
 }: {
+  active: boolean;
   members: HomeMember[];
   worldTheme: HomeWorldTheme;
+  display: HomeDisplayPreferences;
   speakingIds?: string[];
   microphones?: ReadonlyMap<string, boolean>;
 }) {
@@ -54,8 +65,10 @@ function Stage({
       }
     >
       <HomeStage
+        active={active}
         members={members}
         worldTheme={worldTheme}
+        display={display}
         speakingIds={speakingIds}
         microphones={microphones}
       />
@@ -90,12 +103,20 @@ function SharedHomeControls({
   return <HomeControls voice={voice} />;
 }
 
-export default function HomePage() {
+export default function HomePage({ active }: { active: boolean }) {
   const authQuery = useAuthSession();
   const isLoggedIn = Boolean(authQuery.data);
   const profile = authQuery.data?.profile;
   const userId = authQuery.data?.user.id;
+  const display = useHomeDisplayPreferences(userId);
   const homeQuery = useHome();
+  const { refetch: refetchHome } = homeQuery;
+  const wasActive = useRef(active);
+  useEffect(() => {
+    const returning = active && !wasActive.current;
+    wasActive.current = active;
+    if (returning && isLoggedIn) void refetchHome();
+  }, [active, isLoggedIn, refetchHome]);
   // Keep the solo selection ready when leaving a shared Home.
   const characterQuery = useMyCharacterQuery(undefined, {
     skip: !isLoggedIn || homeQuery.isError,
@@ -114,7 +135,19 @@ export default function HomePage() {
   const worldQuery = useHomeWorldQuery(undefined, { skip: !isLoggedIn });
   const worldTheme = resolveServerTheme(worldQuery.data ?? null);
   const sky = worldTheme.environment.sky;
+  const palette = hangarLighting[display.lighting];
+  const fallbackBackground =
+    worldTheme.id === DEFAULT_HIROTOLI_WORLD.id && display.lighting !== "sunset"
+      ? `linear-gradient(${palette.sky}, ${palette.horizon} 56%, ${palette.ridges[2]} 57%, #1b2e2c)`
+      : undefined;
   const homeDisabled = getHomeErrorCode(homeQuery.error) === "HOME_DISABLED";
+  const homeReady =
+    isLoggedIn && !authQuery.isLoading && !isHomeLoading && !homeQuery.isError;
+  const loading = authQuery.isLoading || (isLoggedIn && isHomeLoading);
+  const title = getHomeTitle(home, authQuery.data ? {
+    id: authQuery.data.user.id,
+    displayName: profile?.displayName || authQuery.data.user.displayName,
+  } : undefined);
 
   const members =
     home?.members ??
@@ -144,90 +177,101 @@ export default function HomePage() {
       : noMembers);
 
   return (
-    <AppShell>
-      <section
-        aria-labelledby="home-title"
-        className="relative isolate h-[calc(100dvh-4rem)] min-h-[420px] overflow-hidden bg-[#1b293d] text-[#f5eee6] lg:h-full"
-      >
-        <h1 id="home-title" className="sr-only">
-          Home
-        </h1>
+    <section
+      className="home-lobby"
+      aria-labelledby="home-title"
+      data-social={homeReady || undefined}
+    >
+      <div className="home-lobby-stage" style={{ background: fallbackBackground }}>
         {sky?.kind === "image" && (
           <img
             src={sky.url}
             alt=""
             className="pointer-events-none absolute inset-x-0 top-0 h-[64%] w-full object-cover object-bottom"
-            fetchPriority="high"
           />
         )}
         <div className="absolute inset-0">
           <Stage
-            members={
-              isLoggedIn && !isHomeLoading && !homeQuery.isError
-                ? members
-                : noMembers
-            }
+            active={active}
+            members={homeReady ? members : noMembers}
             worldTheme={worldTheme}
+            display={display}
             speakingIds={voice?.speakingIds}
             microphones={voice?.microphones}
           />
-          {home && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-3 sm:bottom-6">
-              <HomeVoiceProvider key={home.id} homeId={home.id}>
-                <SharedHomeControls homeId={home.id} onActivity={setActivity} />
-              </HomeVoiceProvider>
-            </div>
-          )}
         </div>
-        {isLoggedIn && !isHomeLoading && !homeQuery.isError && (
-          <HomeConnectionsPanel
-            key={userId}
-            hasHome={Boolean(home)}
-          />
+
+        <header className="home-lobby-header">
+          <div className="min-w-0">
+            <h1 id="home-title" className="line-clamp-2 [overflow-wrap:anywhere]">{title}</h1>
+            {homeReady && (
+              <p>
+                {home ? (
+                  <UsersRound size={15} aria-hidden />
+                ) : (
+                  <span className="home-lobby-dot" aria-hidden />
+                )}
+                {home ? `Shared home · ${members.length} people` : "Solo lobby"}
+              </p>
+            )}
+          </div>
+          {homeReady && (
+            <Button asChild variant="outline" className="home-lobby-customize">
+              <Link to="/settings?section=character">
+                <Shirt size={17} aria-hidden />
+                Customize
+              </Link>
+            </Button>
+          )}
+        </header>
+
+        {active && home && (
+          <div className="home-lobby-voice">
+            <HomeVoiceProvider key={home.id} homeId={home.id}>
+              <SharedHomeControls homeId={home.id} onActivity={setActivity} />
+            </HomeVoiceProvider>
+          </div>
         )}
 
-        {authQuery.isLoading || (isLoggedIn && isHomeLoading) ? (
-          <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
-            <p
-              role="status"
-              className="rounded-lg bg-[#171920]/85 px-4 py-2 text-sm"
-            >
-              Loading Home…
-            </p>
-          </div>
+        {loading ? (
+          <p role="status" className="home-lobby-notice">Loading Home…</p>
         ) : (
-          (!isLoggedIn || homeQuery.isError) && (
-            <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center p-4">
-              <div className="pointer-events-auto w-full max-w-xs rounded-xl border border-white/15 bg-[#171920]/90 p-5 shadow-2xl backdrop-blur-md">
-                <h2 className="text-base font-semibold">
-                  {homeDisabled
-                    ? "Home is temporarily unavailable"
-                    : isLoggedIn
-                      ? "Couldn't load your Home"
-                      : "Sign in to enter Home"}
-                </h2>
-                {!isLoggedIn && (
-                  <p className="mt-1 text-sm text-[#d0c8c2]">
-                    Bring your character and invite friends to join you.
-                  </p>
-                )}
-                {isLoggedIn ? (
-                  <Button
-                    className={"mt-4 " + actionClass}
-                    onClick={() => void homeQuery.refetch()}
-                  >
-                    Try again
-                  </Button>
-                ) : (
-                  <Button asChild className={"mt-4 " + actionClass}>
-                    <Link to="/login">Sign in</Link>
-                  </Button>
-                )}
-              </div>
+          !homeReady && (
+            <div className="home-lobby-notice">
+              <h2>
+                {homeDisabled
+                  ? "Home is temporarily unavailable"
+                  : isLoggedIn
+                    ? "Couldn’t load Home"
+                    : "Enter the lobby"}
+              </h2>
+              {!isLoggedIn && (
+                <p>Sign in to customize your character and invite friends into your lobby.</p>
+              )}
+              {isLoggedIn ? (
+                <Button
+                  className="home-lobby-action"
+                  onClick={() => void homeQuery.refetch()}
+                >
+                  Try again
+                </Button>
+              ) : (
+                <Button asChild className="home-lobby-action">
+                  <Link to="/login">
+                    <DoorOpen size={17} aria-hidden />
+                    Sign in
+                  </Link>
+                </Button>
+              )}
             </div>
           )
         )}
-      </section>
-    </AppShell>
+      </div>
+      {homeReady && (
+        <div className="home-lobby-social sidebar-scrollbar">
+          <HomeConnectionsPanel key={userId} hasHome={Boolean(home)} />
+        </div>
+      )}
+    </section>
   );
 }

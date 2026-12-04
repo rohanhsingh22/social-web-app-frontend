@@ -4,7 +4,9 @@ import type { HomeWorldTheme } from "./home-world-types";
 import { HomePodium } from "./HomePodium";
 import { HomeLobbySet } from "./HomeLobbySet";
 import { HomeVillageSet } from "./HomeVillageSet";
-import { HomeRooftopSet } from "./HomeRooftopSet";
+import { HomeHangarSet } from "./HomeHangarSet";
+import { DEFAULT_HIROTOLI_WORLD } from "./home-default-theme";
+import type { HomeDisplayPreferences } from "./home-display-preferences";
 
 // Set true when final environment GLBs land under public/hirotoli/home/.
 // Until then village geometry is fully procedural (no network fetch).
@@ -45,10 +47,12 @@ function isLegacyWorld(theme: HomeWorldTheme): boolean {
 export function HomeEnvironment({
   theme,
   accentColor,
+  hangarLighting,
   reducedMotion = false,
 }: {
   theme: HomeWorldTheme;
   accentColor: string;
+  hangarLighting: HomeDisplayPreferences["lighting"];
   reducedMotion?: boolean;
 }) {
   const bg = theme.environment.background?.url;
@@ -58,15 +62,15 @@ export function HomeEnvironment({
   // Light twin shares all geometry — palette flips via the theme id.
   const light = theme.id.includes("light");
   const legacy = isLegacyWorld(theme);
-  const rooftop = theme.id === "hirotoli-rooftop";
+  const hangar = theme.id === DEFAULT_HIROTOLI_WORLD.id;
 
   return (
     <>
       {bgColor && theme.environment.sky?.kind !== "image" && (
         <color attach="background" args={[bgColor]} />
       )}
-      {rooftop ? (
-        <HomeRooftopSet />
+      {hangar ? (
+        <HomeHangarSet showSky={theme.environment.sky?.kind !== "image"} lighting={hangarLighting} />
       ) : legacy ? (
         <>
           <HomePodium theme={theme} accentColor={accentColor} />

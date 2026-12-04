@@ -7,8 +7,8 @@ export type ThemeState = {
 };
 
 export const DEFAULT_THEME: ThemeState = {
-  mode: "system",
-  accent: "rose",
+  mode: "dark",
+  accent: "violet",
 };
 
 export const THEME_STORAGE_KEY = "social-chat-theme";

@@ -12,7 +12,7 @@ export function LockedPanel({
   const navigate = useNavigate();
 
   return (
-    <section className="grid min-h-dvh place-items-center px-4 py-8">
+    <section className="grid min-h-full place-items-center px-4 py-8">
       <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-8 shadow-lg">
         <div className="mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
           <LockKeyhole className="h-7 w-7" aria-hidden />

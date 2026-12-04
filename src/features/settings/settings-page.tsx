@@ -1,3 +1,4 @@
+import { sectionScroller } from "@/components/layout/workspace-scroll";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -15,7 +16,6 @@ import { useDispatch } from "react-redux";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { ProfileAvatar } from "@/components/common/user-profile-menu";
-import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthSession, useLogout } from "@/features/auth/api";
@@ -51,7 +51,7 @@ const sections = [
   {
     id: "character",
     label: "Character",
-    description: "Home character and wardrobe",
+    description: "Home character, wardrobe, and lobby display",
     icon: Sparkles,
   },
   {
@@ -247,9 +247,7 @@ export function SettingsPage() {
   const saving = updateState.isLoading;
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
-    if (!window.matchMedia("(min-width: 64rem)").matches)
-      window.scrollTo({ top: 0 });
+    sectionScroller(scrollRef.current)?.scrollTo({ top: 0 });
     if (requestedSection && !window.matchMedia("(min-width: 48rem)").matches) {
       sectionHeadingRef.current?.focus({ preventScroll: true });
     }
@@ -339,173 +337,169 @@ export function SettingsPage() {
   }
 
   return (
-    <AppShell>
-      <div className="lg:h-full lg:overflow-hidden">
-        <div className="mx-auto max-w-[66rem] px-4 pb-7 pt-5 sm:px-7 md:pt-8 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:px-8 lg:pb-0">
-          <header
-            className={cn(
-              "mb-5 shrink-0 border-b border-line pb-4 md:mb-6",
-              requestedSection && loggedIn && settings && "max-md:sr-only",
-            )}
-          >
-            <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">
-              Settings
-            </h1>
-            <p className="mt-1 text-sm text-ink-muted">
-              Manage your preferences and account.
-            </p>
-          </header>
-          {authQuery.isLoading ||
-          (loggedIn && settingsQuery.isLoading && !settings) ? (
-            <div
-              className="grid gap-4 md:grid-cols-[11.5rem_minmax(0,1fr)]"
-              role="status"
-            >
-              <span className="sr-only">Loading settings</span>
-              <Skeleton className="hidden h-52 rounded-2xl md:block" />
-              <Skeleton className="h-64 rounded-2xl" />
-            </div>
-          ) : !loggedIn ? (
-            <SettingsPanel
-              title="Sign in to manage settings"
-              description="Your preferences and privacy controls are saved to your account."
-            >
-              <div className="p-4 sm:px-5">
-                <Button asChild className="settings-action">
-                  <Link to="/login">Sign in</Link>
-                </Button>
-              </div>
-            </SettingsPanel>
-          ) : !settings ? (
-            <SettingsPanel
-              title="Couldn’t load settings"
-              description="Try again to load your saved preferences."
-            >
-              <div className="p-4 sm:px-5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="settings-action"
-                  onClick={() => void settingsQuery.refetch()}
-                >
-                  Try again
-                </Button>
-              </div>
-            </SettingsPanel>
-          ) : (
-            <div className="grid min-w-0 gap-x-5 gap-y-4 md:grid-cols-[11.5rem_minmax(0,1fr)] md:gap-x-6 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-8 lg:gap-y-0 lg:pb-3">
-              <nav
-                aria-label="Settings categories"
-                className={cn(
-                  "self-start rounded-2xl border border-line bg-surface p-1.5 md:sticky md:top-4 md:rounded-none md:border-0 md:bg-transparent md:p-0 lg:static lg:row-span-2 lg:max-h-full lg:overflow-y-auto",
-                  requestedSection && "max-md:hidden",
-                )}
-              >
-                <div className="grid gap-0.5">
-                  {sections.map(renderCategory)}
-                </div>
-              </nav>
-
-              <div
-                className={cn(
-                  "min-w-0 lg:flex lg:min-h-0 lg:flex-col",
-                  !requestedSection && "max-md:hidden",
-                )}
-              >
-                <div className="sticky top-0 z-10 -mx-4 mb-2 border-b border-line bg-background px-4 sm:-mx-7 sm:px-7 md:hidden">
-                  <Link
-                    to="/settings"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-ink-muted hover:text-ink"
-                  >
-                    <ArrowLeft className="size-4" aria-hidden /> All settings
-                  </Link>
-                </div>
-                <header className="mb-4 shrink-0 md:mb-5 lg:border-b lg:border-line lg:pb-4">
-                  <h2
-                    id="settings-section-title"
-                    ref={sectionHeadingRef}
-                    tabIndex={-1}
-                    className="text-xl font-semibold tracking-tight md:text-2xl"
-                  >
-                    {section.label}
-                  </h2>
-                  <p className="mt-1 text-sm text-ink-muted">
-                    {section.description}
-                  </p>
-                </header>
-                <div
-                  ref={scrollRef}
-                  role="region"
-                  aria-labelledby="settings-section-title"
-                  tabIndex={0}
-                  className="sidebar-scrollbar min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink lg:-mr-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:scroll-py-4 lg:pb-3 lg:pr-2 lg:[scrollbar-gutter:stable]"
-                >
-                  {section.id === "appearance" && (
-                    <AppearanceSettings
-                      theme={theme}
-                      onChange={changeAppearance}
-                      disabled={saving}
-                    />
-                  )}
-                  {section.id === "character" && <CharacterSettings />}
-                  <ToliSettings active={section.id === "toli"} />
-                  {section.id === "privacy" && (
-                    <PrivacySettings
-                      visibility={visibility}
-                      onChange={changeVisibility}
-                      disabled={saving}
-                    />
-                  )}
-                  {section.id === "account" && <AccountSettings />}
-                </div>
-              </div>
-
-              {(dirty || feedback !== "idle") && (
-                <div className="sticky bottom-[calc(4rem+0.5rem)] z-10 md:col-start-2 lg:static lg:mt-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line-strong bg-surface p-3 shadow-sm">
-                    <p
-                      role={feedback === "error" ? "alert" : "status"}
-                      className={cn(
-                        "text-sm font-medium",
-                        feedback === "error"
-                          ? "text-danger-ink"
-                          : "text-ink-muted",
-                      )}
-                    >
-                      {feedback === "error"
-                        ? "Couldn’t save changes. Try again."
-                        : feedback === "saved" && !dirty
-                          ? "Changes saved."
-                          : "Unsaved changes"}
-                    </p>
-                    {dirty && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="settings-action"
-                          onClick={discard}
-                          disabled={saving}
-                        >
-                          Discard
-                        </Button>
-                        <Button
-                          type="button"
-                          className="settings-action"
-                          onClick={() => void save()}
-                          disabled={saving}
-                        >
-                          {saving ? "Saving…" : "Save changes"}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+    <div className="lg:h-full lg:overflow-hidden">
+      <div className="mx-auto max-w-[66rem] px-4 pb-7 pt-5 sm:px-7 md:pt-8 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:px-8 lg:pb-0">
+        <header
+          className={cn(
+            "workspace-heading mb-5 shrink-0 md:mb-6",
+            requestedSection && loggedIn && settings && "max-md:sr-only",
           )}
-        </div>
+        >
+          <h1>Settings</h1>
+          <p>Manage your preferences and account.</p>
+        </header>
+        {authQuery.isLoading ||
+        (loggedIn && settingsQuery.isLoading && !settings) ? (
+          <div
+            className="grid gap-4 md:grid-cols-[11.5rem_minmax(0,1fr)]"
+            role="status"
+          >
+            <span className="sr-only">Loading settings</span>
+            <Skeleton className="hidden h-52 rounded-2xl md:block" />
+            <Skeleton className="h-64 rounded-2xl" />
+          </div>
+        ) : !loggedIn ? (
+          <SettingsPanel
+            title="Sign in to manage settings"
+            description="Your preferences and privacy controls are saved to your account."
+          >
+            <div className="p-4 sm:px-5">
+              <Button asChild className="settings-action">
+                <Link to="/login">Sign in</Link>
+              </Button>
+            </div>
+          </SettingsPanel>
+        ) : !settings ? (
+          <SettingsPanel
+            title="Couldn’t load settings"
+            description="Try again to load your saved preferences."
+          >
+            <div className="p-4 sm:px-5">
+              <Button
+                type="button"
+                variant="outline"
+                className="settings-action"
+                onClick={() => void settingsQuery.refetch()}
+              >
+                Try again
+              </Button>
+            </div>
+          </SettingsPanel>
+        ) : (
+          <div className="grid min-w-0 gap-x-5 gap-y-4 md:grid-cols-[11.5rem_minmax(0,1fr)] md:gap-x-6 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-8 lg:gap-y-0 lg:pb-3">
+            <nav
+              aria-label="Settings categories"
+              className={cn(
+                "self-start rounded-2xl border border-line bg-surface p-1.5 md:sticky md:top-4 md:rounded-none md:border-0 md:bg-transparent md:p-0 lg:static lg:row-span-2 lg:max-h-full lg:overflow-y-auto",
+                requestedSection && "max-md:hidden",
+              )}
+            >
+              <div className="grid gap-0.5">
+                {sections.map(renderCategory)}
+              </div>
+            </nav>
+
+            <div
+              className={cn(
+                "min-w-0 lg:flex lg:min-h-0 lg:flex-col",
+                !requestedSection && "max-md:hidden",
+              )}
+            >
+              <div className="sticky top-0 z-10 -mx-4 mb-2 border-b border-line bg-background px-4 sm:-mx-7 sm:px-7 md:hidden">
+                <Link
+                  to="/settings"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-ink-muted hover:text-ink"
+                >
+                  <ArrowLeft className="size-4" aria-hidden /> All settings
+                </Link>
+              </div>
+              <header className="mb-4 shrink-0 md:mb-5 lg:border-b lg:border-line lg:pb-4">
+                <h2
+                  id="settings-section-title"
+                  ref={sectionHeadingRef}
+                  tabIndex={-1}
+                  className="text-xl font-semibold tracking-tight md:text-2xl"
+                >
+                  {section.label}
+                </h2>
+                <p className="mt-1 text-sm text-ink-muted">
+                  {section.description}
+                </p>
+              </header>
+              <div
+                ref={scrollRef}
+                role="region"
+                aria-labelledby="settings-section-title"
+                tabIndex={0}
+                className="sidebar-scrollbar min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink lg:-mr-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:scroll-py-4 lg:pb-3 lg:pr-2 lg:[scrollbar-gutter:stable]"
+              >
+                {section.id === "appearance" && (
+                  <AppearanceSettings
+                    theme={theme}
+                    onChange={changeAppearance}
+                    disabled={saving}
+                  />
+                )}
+                {section.id === "character" && authQuery.data && (
+                  <CharacterSettings userId={authQuery.data.user.id} />
+                )}
+                <ToliSettings active={section.id === "toli"} />
+                {section.id === "privacy" && (
+                  <PrivacySettings
+                    visibility={visibility}
+                    onChange={changeVisibility}
+                    disabled={saving}
+                  />
+                )}
+                {section.id === "account" && <AccountSettings />}
+              </div>
+            </div>
+
+            {(dirty || feedback !== "idle") && (
+              <div className="sticky bottom-2 z-10 md:col-start-2 lg:static lg:mt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line-strong bg-surface p-3 shadow-sm">
+                  <p
+                    role={feedback === "error" ? "alert" : "status"}
+                    className={cn(
+                      "text-sm font-medium",
+                      feedback === "error"
+                        ? "text-danger-ink"
+                        : "text-ink-muted",
+                    )}
+                  >
+                    {feedback === "error"
+                      ? "Couldn’t save changes. Try again."
+                      : feedback === "saved" && !dirty
+                        ? "Changes saved."
+                        : "Unsaved changes"}
+                  </p>
+                  {dirty && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="settings-action"
+                        onClick={discard}
+                        disabled={saving}
+                      >
+                        Discard
+                      </Button>
+                      <Button
+                        type="button"
+                        className="settings-action"
+                        onClick={() => void save()}
+                        disabled={saving}
+                      >
+                        {saving ? "Saving…" : "Save changes"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </AppShell>
+    </div>
   );
 }
