@@ -84,9 +84,6 @@ function normalizeBlockedProfile(value: unknown): ConnectionProfile | null {
     isRecord(value.toli) && typeof value.toli.id === "string" && typeof value.toli.name === "string"
       ? { id: value.toli.id, name: value.toli.name }
       : null;
-  const languages = Array.isArray(value.languages)
-    ? value.languages.filter((item): item is string => typeof item === "string")
-    : [];
   return {
     username: asString(value.username, "unknown"),
     publicUserId: asOptionalString(value.publicUserId ?? value.public_user_id),
@@ -102,7 +99,6 @@ function normalizeBlockedProfile(value: unknown): ConnectionProfile | null {
     primaryLanguage: asOptionalString(
       value.primaryLanguage ?? value.primary_language,
     ),
-    languages,
   };
 }
 

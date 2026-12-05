@@ -49,6 +49,21 @@ export const channelsApi = baseApi.injectEndpoints({
       transformResponse: (response: unknown) => normalizeChannels(response),
       providesTags: ["Channels"],
     }),
+    myAgeChannel: builder.query<Channel | null, string>({
+      query: () => ({ url: "/channels/age/mine", cache: "no-store" }),
+      transformResponse: normalizeOptionalChannel,
+      providesTags: [{ type: "Channel", id: "MY_AGE_GROUP" }],
+      keepUnusedDataFor: 0,
+    }),
+    myCityChannel: builder.query<Channel | null, string>({
+      query: () => ({ url: "/channels/city/mine", cache: "no-store" }),
+      transformResponse: (response: unknown): Channel | null => {
+        const channel = normalizeOptionalChannel(response);
+        return channel ? { ...channel, type: "city" } : null;
+      },
+      providesTags: [{ type: "Channel", id: "MY_CITY" }],
+      keepUnusedDataFor: 0,
+    }),
     defaultChannel: builder.query<Channel | null, void>({
       query: () => "/channels/default",
       transformResponse: (response: unknown) => normalizeOptionalChannel(response),
@@ -65,7 +80,10 @@ export const channelsApi = baseApi.injectEndpoints({
         if (cursor) {
           params.set("cursor", cursor);
         }
-        return `/channels/${slug}/messages?${params.toString()}`;
+        return {
+          url: `/channels/${slug}/messages?${params.toString()}`,
+          cache: "no-store",
+        };
       },
       transformResponse: (response: unknown) => normalizeChannelMessagePage(response),
       providesTags: (_result, _error, { slug }) => [
@@ -91,7 +109,17 @@ export const {
   useChannelsQuery,
   useDefaultChannelQuery,
   useLazyChannelMessagesQuery,
+  useMyAgeChannelQuery,
+  useMyCityChannelQuery,
 } = channelsApi;
+
+export function useMyAgeChannel(userId?: string) {
+  return useMyAgeChannelQuery(userId ?? skipToken, { refetchOnMountOrArgChange: true });
+}
+
+export function useMyCityChannel(userId?: string) {
+  return useMyCityChannelQuery(userId ?? skipToken, { refetchOnMountOrArgChange: true });
+}
 
 export function useChannels() {
   return useChannelsQuery();

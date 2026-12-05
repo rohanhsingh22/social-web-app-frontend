@@ -17,7 +17,7 @@ export type Channel = {
   id: string;
   name: string;
   slug: string;
-  type: "language" | "age" | "region" | "general" | "toli";
+  type: "language" | "age" | "region" | "general" | "toli" | "city";
   onlineCount: number;
   isDefault?: boolean;
   isActive?: boolean;
@@ -83,7 +83,6 @@ export type DmConversationMember = {
     ageGroup: string | null;
     region: string | null;
     primaryLanguage: string | null;
-    languages: string[];
   };
 };
 
@@ -160,7 +159,6 @@ export type ConnectionProfile = {
   ageGroup?: string;
   region?: string;
   primaryLanguage?: string;
-  languages: string[];
 };
 
 export type ConnectionUser = {
@@ -219,19 +217,24 @@ export type ProfilePictureState = ProfilePicture & {
 };
 
 export type Profile = UserSummary & {
+  statusText?: string;
+  statusExpiresAt?: string;
+  pinnedThoughtId?: string;
+  mutual?: { count: number; members: Array<{ publicUserId: string; displayName: string }> };
+  displayNameChangedAt?: string;
   bio?: string;
   dob?: string;
   birthday?: { day: number; month: number };
   ageGroup?: string;
   region?: string;
+  country?: string;
+  state?: string;
   city?: string;
   gender?: string;
   characterConfig?: CharacterConfig;
   profilePicture: ProfilePicture;
   toli: ToliRef | null;
   primaryLanguage?: string;
-  languages: string[];
-  interests: string[];
   isComplete: boolean;
   publicUserId?: string;
   createdAt?: string;
@@ -248,7 +251,6 @@ export type SearchUserProfile = {
   ageGroup?: string;
   region?: string;
   primaryLanguage?: string;
-  languages: string[];
 };
 
 export type SearchUserConnection = {
@@ -321,6 +323,7 @@ export type NotificationType =
   | "connection_request"
   | "connection_accepted"
   | "new_dm"
+  | "channel_mention"
   | "legal_notice";
 
 export type Notification = {

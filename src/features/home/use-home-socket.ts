@@ -27,6 +27,9 @@ export function useHomeSocket() {
       syncHome();
     });
     client.on("home:state", syncHome);
+    client.on("home:chat:changed", (event: { homeId?: string }) => {
+      if (event?.homeId) dispatch(baseApi.util.invalidateTags([{ type: "HomeChat", id: event.homeId }]));
+    });
     client.on("home:privacy:changed", () => {
       dispatch(baseApi.util.invalidateTags(["HomePrivacy", "DmPresence"]));
     });

@@ -9,6 +9,7 @@ import {
   CircleUserRound,
   Copy,
   LockKeyhole,
+  Languages,
   MapPin,
   MessageSquare,
   Pencil,
@@ -33,6 +34,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthSession } from "@/features/auth/api";
 import { useMyProfile, usePublicProfile } from "@/features/profile/api";
 import { ProfileActions } from "@/features/profile/profile-actions";
+import { ProfilePrivacyPreview } from "@/features/settings/profile-privacy-preview";
+import { ProfileHighlights, ShareProfileButton } from "@/features/profile/profile-highlights";
 import { ProfileEditDialog } from "@/features/profile/profile-edit-dialog";
 import { ProfileVisitors } from "@/features/profile/profile-visitors";
 import {
@@ -104,6 +107,14 @@ function ProfileIdentity({
 }) {
   const id = profile.publicUserId ?? publicUserId;
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [expiredAt, setExpiredAt] = useState<string>();
+  const statusExpiresAt = profile.statusExpiresAt;
+  useEffect(() => {
+    if (!statusExpiresAt) return;
+    const remaining = Date.parse(statusExpiresAt) - Date.now();
+    const timeout = window.setTimeout(() => setExpiredAt(statusExpiresAt), Math.max(0, remaining));
+    return () => window.clearTimeout(timeout);
+  }, [statusExpiresAt]);
   const avatarTrigger = useRef<HTMLButtonElement>(null);
   const hasPhoto = Boolean(
     profile.avatarUrl ||
@@ -164,15 +175,24 @@ function ProfileIdentity({
             )}
           </div>
           {id && <ProfileId id={id} />}
+          {profile.statusText && (!statusExpiresAt || expiredAt !== statusExpiresAt) && <p className="mt-1 wrap-anywhere text-sm text-ink-muted">{profile.statusText}</p>}
         </div>
       </div>
       {isOwn ? (
         <div className="flex shrink-0 flex-wrap gap-2">
-          <ProfileEditDialog profile={profile}>
-            <Button type="button" size="sm" className={PROFILE_ACTION}>
-              <Pencil className="size-3.5" aria-hidden /> Edit profile
+          {profile.isComplete ? (
+            <ProfileEditDialog profile={profile}>
+              <Button type="button" size="sm" className={PROFILE_ACTION}>
+                <Pencil className="size-3.5" aria-hidden /> Edit profile
+              </Button>
+            </ProfileEditDialog>
+          ) : (
+            <Button asChild size="sm" className={PROFILE_ACTION}>
+              <Link to="/onboarding">Complete profile</Link>
             </Button>
-          </ProfileEditDialog>
+          )}
+          {id && <ShareProfileButton publicUserId={id} />}
+          <ProfilePrivacyPreview label="View as others" buttonClassName={PROFILE_ACTION} />
           <Button
             asChild
             size="sm"
@@ -186,11 +206,10 @@ function ProfileIdentity({
         </div>
       ) : (
         id && (
-          <ProfileActions
-            key={id}
-            publicUserId={id}
-            username={profile.username}
-          />
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <ProfileActions key={id} publicUserId={id} username={profile.username} />
+            <ShareProfileButton publicUserId={id} />
+          </div>
         )
       )}
     </section>
@@ -214,21 +233,6 @@ function DetailRow({
   );
 }
 
-function Chips({ values }: { values: string[] }) {
-  return (
-    <ul className="flex flex-wrap gap-1.5">
-      {[...new Set(values)].map((value) => (
-        <li
-          key={value}
-          className="max-w-full wrap-break-word rounded-md border border-line bg-surface-muted px-2 py-1 text-xs font-medium"
-        >
-          {value}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function ProfileAbout({
   profile,
   isOwn,
@@ -236,7 +240,7 @@ function ProfileAbout({
   profile: Profile;
   isOwn: boolean;
 }) {
-  const location = [profile.city, profile.region].filter(Boolean).join(", ");
+  const location = [profile.city, profile.state, profile.country, profile.region].filter(Boolean).join(", ");
   const joined = formatMonthYear(profile.createdAt);
   const birthday = formatBirthday(profile, isOwn);
   const details = [
@@ -244,11 +248,9 @@ function ProfileAbout({
     { label: "Birthday", value: birthday, icon: CalendarDays },
     { label: "Age group", value: profile.ageGroup, icon: UserRound },
     { label: "Gender", value: profile.gender, icon: UserRound },
+    { label: "Primary language", value: profile.primaryLanguage, icon: Languages },
     { label: "Joined", value: joined, icon: CalendarDays },
   ].filter(({ value }) => Boolean(value));
-  const hasLanguages = Boolean(
-    profile.primaryLanguage || profile.languages.length,
-  );
 
   return (
     <div className="grid gap-4">
@@ -289,35 +291,6 @@ function ProfileAbout({
               No details added yet.
             </p>
           )}
-        </SettingsPanel>
-      )}
-      {(hasLanguages || profile.interests.length > 0 || isOwn) && (
-        <SettingsPanel title="Languages & interests">
-          <dl className="divide-y divide-line">
-            {profile.primaryLanguage && (
-              <DetailRow label="Primary language">
-                {profile.primaryLanguage}
-              </DetailRow>
-            )}
-            {(profile.languages.length > 0 || isOwn) && (
-              <DetailRow label="Languages">
-                {profile.languages.length ? (
-                  <Chips values={profile.languages} />
-                ) : (
-                  <span className="font-normal text-ink-muted">None added</span>
-                )}
-              </DetailRow>
-            )}
-            {(profile.interests.length > 0 || isOwn) && (
-              <DetailRow label="Interests">
-                {profile.interests.length ? (
-                  <Chips values={profile.interests} />
-                ) : (
-                  <span className="font-normal text-ink-muted">None added</span>
-                )}
-              </DetailRow>
-            )}
-          </dl>
         </SettingsPanel>
       )}
     </div>
@@ -395,10 +368,14 @@ function ProfileContent({
             className="sidebar-scrollbar min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink lg:-mr-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:scroll-py-4 lg:pb-4 lg:pr-2 lg:[scrollbar-gutter:stable]"
           >
             {selected.id === "about" && (
-              <ProfileAbout profile={profile} isOwn={isOwn} />
+              <div className="grid gap-4">
+                <ProfileHighlights profile={profile} publicUserId={profile.publicUserId ?? publicUserId} />
+                <ProfileAbout profile={profile} isOwn={isOwn} />
+              </div>
             )}
             {selected.id === "thoughts" && (
               <UserThoughts
+                pinnedThoughtId={profile.pinnedThoughtId}
                 publicUserId={profile.publicUserId ?? publicUserId}
                 isOwn={isOwn}
               />

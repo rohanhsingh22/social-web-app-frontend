@@ -17,6 +17,8 @@ import { useHomePrivacyQuery, useUpdateHomePrivacyMutation } from "@/rtk/home/ho
 import { useSettingsQuery, useUpdateSettingsMutation, type ProfileVisibility } from "@/rtk/settings/settings-api";
 
 const VISIBILITY_FIELDS = [
+  { key: "status", title: "Status", description: "Your temporary profile status." },
+  { key: "mutualConnections", title: "Mutual connection names", description: "Share your name in mutual lists when the viewed profile also allows it." },
   {
     key: "avatar",
     title: "Profile photo",
@@ -43,6 +45,8 @@ const VISIBILITY_FIELDS = [
     title: "Region",
     description: "The broad area where you live.",
   },
+  { key: "country", title: "Country", description: "The country listed on your profile." },
+  { key: "state", title: "State / province", description: "The state or province listed on your profile." },
   {
     key: "city",
     title: "City",
@@ -52,16 +56,6 @@ const VISIBILITY_FIELDS = [
     key: "primaryLanguage",
     title: "Primary language",
     description: "The language you use most often.",
-  },
-  {
-    key: "languages",
-    title: "Other languages",
-    description: "The other languages listed on your profile.",
-  },
-  {
-    key: "interests",
-    title: "Interests",
-    description: "The topics you selected.",
   },
 ] as const satisfies ReadonlyArray<{
   key: keyof ProfileVisibility;
@@ -226,7 +220,7 @@ export function PrivacySettings({
                   id={`visibility-switch-${key}`}
                   aria-labelledby={`visibility-${key}`}
                   aria-describedby={`visibility-description-${key}`}
-                  checked={visibility[key] ?? !["birthday", "age", "gender", "city"].includes(key)}
+                  checked={visibility[key] ?? !["birthday", "age", "gender", "country", "state", "city", "mutualConnections"].includes(key)}
                   disabled={disabled}
                   onCheckedChange={(value) => onChange({ [key]: value })}
                 />

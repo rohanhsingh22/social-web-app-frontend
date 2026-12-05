@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { DoorOpen, Shirt, UsersRound } from "lucide-react";
+import { HomeTextChat } from "@/features/home/home-text-chat";
 import { HomeConnectionsPanel } from "@/components/home/home-connections-panel";
 import { HomeControls } from "@/components/home/home-controls";
 import { resolveServerTheme } from "@/components/home/HomeThemeResolver";
@@ -181,6 +182,7 @@ export default function HomePage({ active }: { active: boolean }) {
       className="home-lobby"
       aria-labelledby="home-title"
       data-social={homeReady || undefined}
+      data-shared={Boolean(home) || undefined}
     >
       <div className="home-lobby-stage" style={{ background: fallbackBackground }}>
         {sky?.kind === "image" && (
@@ -267,10 +269,13 @@ export default function HomePage({ active }: { active: boolean }) {
           )
         )}
       </div>
-      {homeReady && (
-        <div className="home-lobby-social sidebar-scrollbar">
-          <HomeConnectionsPanel key={userId} hasHome={Boolean(home)} />
-        </div>
+      {homeReady && userId && (
+        <aside aria-label="Home sidebar" className="home-lobby-sidebar">
+          <div className="home-lobby-social sidebar-scrollbar">
+            <HomeConnectionsPanel key={userId} userId={userId} hasHome={Boolean(home)} />
+          </div>
+          {active && home && <HomeTextChat key={home.id + userId} homeId={home.id} userId={userId} />}
+        </aside>
       )}
     </section>
   );

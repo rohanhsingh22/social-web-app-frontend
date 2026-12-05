@@ -10,4 +10,6 @@ export {
   useDefaultChannel,
   useDefaultChannelQuery,
   useLazyChannelMessagesQuery,
+  useMyAgeChannel,
+  useMyCityChannel,
 } from "@/rtk/channels/channels-api";

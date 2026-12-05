@@ -13,6 +13,7 @@ const notificationAppearance = {
   connection_request: { Icon: UserPlus, color: "bg-brand-soft text-brand-ink" },
   connection_accepted: { Icon: UserCheck, color: "bg-success-soft text-success-ink" },
   new_dm: { Icon: MessageSquare, color: "bg-identity-blue-soft text-identity-blue-ink" },
+  channel_mention: { Icon: MessageSquare, color: "bg-identity-blue-soft text-identity-blue-ink" },
   legal_notice: { Icon: ShieldCheck, color: "bg-warning-soft text-warning-ink" },
 };
 

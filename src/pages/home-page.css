@@ -162,24 +162,105 @@
   outline-offset: 3px;
 }
 
+.home-lobby-sidebar,
+.home-chat-sheet {
+  --surface: #1d2e2a;
+  --surface-muted: #263c35;
+  --surface-hover: #30453c;
+  --ink: #f4f2e9;
+  --ink-muted: #c3d2c7;
+  --ink-subtle: #adbdaf;
+  --line: #40574d;
+  --line-strong: #5b7165;
+  --ring: #ffd08e;
+  --brand-ink: #ffd08e;
+  --brand-soft: #3c3930;
+  --brand-hover: #ffe1b3;
+  --primary: #ffd08e;
+  --primary-foreground: #292017;
+  --danger-ink: #ffb0a0;
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+.home-lobby-sidebar {
+  --home-rail: #172622;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(160deg, #20332d 0%, var(--home-rail) 48%);
+}
+
 .home-lobby-social {
   min-width: 0;
-  padding: 0.75rem;
-  border-top: 1px solid #d7e2c92e;
-  background: #192724;
+}
+
+.home-sidebar-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #0c161528;
+}
+
+.home-sidebar-icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.625rem;
+  color: var(--brand-ink);
+  background: #ffd08e16;
+}
+
+.home-sidebar-disclosure {
+  border-radius: inherit;
+}
+
+.home-sidebar-disclosure:hover {
+  background: var(--surface-hover);
+}
+
+.home-chat-panel[data-size="regular"] {
+  height: min(48dvh, 29rem);
+}
+
+.home-chat-panel[data-size="maximized"] {
+  height: calc(100% - 8rem);
+}
+
+.home-chat-sheet {
+  border-color: var(--line);
+  background: var(--surface);
 }
 
 @media (min-width: 72rem) {
   .home-lobby[data-social] {
     height: 100%;
-    grid-template-columns: minmax(0, 1fr) 15.5rem;
+    min-height: clamp(27rem, 70dvh, 42rem);
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 17.5rem;
+  }
+
+  .home-lobby[data-shared] {
+    grid-template-columns: minmax(0, 1fr) clamp(18.75rem, 23vw, 22rem);
+  }
+
+  .home-lobby-sidebar {
+    min-height: 0;
+    padding: 0.875rem;
+    border-top: 0;
+    border-left: 1px solid var(--line);
   }
 
   .home-lobby-social {
+    flex: 1;
     min-height: 0;
-    padding: 1rem;
     overflow: auto;
-    border-top: 0;
-    border-left: 1px solid #d7e2c92e;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
 }

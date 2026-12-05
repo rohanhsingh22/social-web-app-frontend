@@ -17,6 +17,11 @@ const channelColors: Record<Channel["type"], ChannelColor> = {
     text: "text-identity-violet-ink",
     ring: "ring-identity-violet",
   },
+  city: {
+    bg: "bg-identity-emerald-soft",
+    text: "text-identity-emerald-ink",
+    ring: "ring-identity-emerald",
+  },
   region: {
     bg: "bg-identity-emerald-soft",
     text: "text-identity-emerald-ink",

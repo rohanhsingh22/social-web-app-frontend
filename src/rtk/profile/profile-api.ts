@@ -1,7 +1,7 @@
 import { skipToken } from "@reduxjs/toolkit/query";
 import { baseApi } from "@/rtk/base-api";
-import { normalizeDisplayNameAvailability, normalizeProfile, normalizeProfilePictureState } from "@/lib/normalizers";
-import type { Profile, ProfilePictureState } from "@/types/domain";
+import { normalizeDisplayNameAvailability, normalizeProfile, normalizeProfilePictureState, normalizeThought } from "@/lib/normalizers";
+import type { Profile, ProfilePictureState, Thought } from "@/types/domain";
 
 export type DisplayNameAvailability = {
   available: boolean;
@@ -9,11 +9,16 @@ export type DisplayNameAvailability = {
 };
 
 export type ProfileUpdateInput = {
+  statusText?: string;
+  statusDurationMinutes?: 60 | 240 | 1440;
+  pinnedThoughtId?: string | null;
   username?: string;
   displayName?: string;
   bio?: string;
   dob?: string;
   region?: string;
+  country?: string;
+  state?: string;
   city?: string;
   gender?: string;
   characterConfig?: {
@@ -23,8 +28,6 @@ export type ProfileUpdateInput = {
     outfitColor?: string;
   };
   primaryLanguage?: string;
-  languages?: string[];
-  interests?: string[];
 };
 
 export type ProfilePictureInput = {
@@ -40,6 +43,13 @@ export type ProfileVisitor = {
 
 export const profileApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    pinnedThought: builder.query<Thought | null, string>({
+      query: (id) => ({ url: "/thoughts/pinned/" + encodeURIComponent(id), cache: "no-store" }),
+      transformResponse: (response: { data: { thought: unknown } }) =>
+        response.data.thought ? normalizeThought(response.data.thought) : null,
+      providesTags: (thought) => ["Profile", "Thoughts", ...(thought ? [{ type: "Thought" as const, id: thought.id }] : [])],
+      keepUnusedDataFor: 0,
+    }),
     profilePreview: builder.query<Profile, void>({
       query: () => "/profiles/me/preview",
       keepUnusedDataFor: 0,
@@ -71,7 +81,7 @@ export const profileApi = baseApi.injectEndpoints({
         body: input,
       }),
       transformResponse: (response: unknown) => normalizeProfile(response),
-      invalidatesTags: ["AuthSession", "Profile"],
+      invalidatesTags: ["AuthSession", "Profile", { type: "Channel", id: "MY_CITY" }, { type: "Channel", id: "MY_AGE_GROUP" }],
     }),
     displayNameAvailability: builder.query<DisplayNameAvailability, string>({
       query: (displayName) =>
@@ -99,6 +109,7 @@ export const profileApi = baseApi.injectEndpoints({
 });
 
 export const {
+  usePinnedThoughtQuery,
   useProfilePreviewQuery,
   useProfileVisitorsQuery,
   useMyProfileQuery,

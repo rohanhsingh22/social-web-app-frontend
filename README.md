@@ -10,3 +10,7 @@ npm run dev
 ```
 
 Create `.env.local` from `.env.example` before connecting to the backend.
+
+## Geographic data
+
+Profile location options contain information from the [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database), available under the [Open Database License (ODbL) v1.0](https://opendatacommons.org/licenses/odbl/1-0/), via [Country State City](https://github.com/tansuasici/CountryStateCity/blob/main/DATA_LICENSE.md).

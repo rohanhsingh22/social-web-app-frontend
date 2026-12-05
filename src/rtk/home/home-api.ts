@@ -17,7 +17,17 @@ import type {
   HomeState,
   HomeVoiceToken,
   LeaveHomeResult,
+  ProfilePicture,
 } from "@/types/domain";
+
+export type HomeChatMessage = {
+  id: string;
+  body: string;
+  createdAt: string;
+  sender: { id: string; publicUserId: string; displayName: string; profilePicture?: ProfilePicture };
+};
+
+type HomeChatPage = { messages: HomeChatMessage[]; nextCursor: string | null; visibilityKey: string };
 
 export type InviteToHomeInput = {
   inviteeId: string;
@@ -58,6 +68,27 @@ export const homeApi = baseApi.injectEndpoints({
       query: () => "/home",
       transformResponse: (response: unknown) => normalizeHomeState(response),
       providesTags: ["Home"],
+    }),
+    homeChat: builder.infiniteQuery<HomeChatPage, { homeId: string; userId: string }, string | null>({
+      infiniteQueryOptions: {
+        initialPageParam: null,
+        getNextPageParam: (page) => page.nextCursor ?? undefined,
+      },
+      query: ({ queryArg: { homeId }, pageParam }) => ({
+        url: "/home/" + encodeURIComponent(homeId) + "/chat",
+        params: pageParam ? { cursor: pageParam } : undefined,
+        cache: "no-store",
+      }),
+      transformResponse: (response: { data: HomeChatPage }) => response.data,
+      providesTags: (_data, _error, { homeId }) => [{ type: "HomeChat", id: homeId }, "Home", "Blocks"],
+      keepUnusedDataFor: 0,
+    }),
+    sendHomeChatMessage: builder.mutation<HomeChatMessage, { homeId: string; body: string; clientId: string }>({
+      query: ({ homeId, ...body }) => ({
+        url: "/home/" + encodeURIComponent(homeId) + "/chat", method: "POST", body,
+      }),
+      transformResponse: (response: { data: { message: HomeChatMessage } }) => response.data.message,
+      invalidatesTags: (message, _error, { homeId }) => message ? [{ type: "HomeChat", id: homeId }] : [],
     }),
     homeConnections: builder.query<HomeConnection[], void>({
       query: () => ({ url: "/home/connections", cache: "no-store" }),
@@ -211,6 +242,8 @@ export const homeApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useHomeChatInfiniteQuery,
+  useSendHomeChatMessageMutation,
   useHomeStateQuery,
   useHomeConnectionsQuery,
   useHomePrivacyQuery,

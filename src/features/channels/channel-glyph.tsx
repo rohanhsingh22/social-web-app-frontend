@@ -1,4 +1,4 @@
-import { Hash } from "lucide-react";
+import { Hash, MapPin, UsersRound } from "lucide-react";
 import type { Channel } from "@/types/domain";
 
 export function ChannelGlyph({
@@ -12,11 +12,15 @@ export function ChannelGlyph({
     ? Array.from(channel.name.trim()).slice(0, 2).join("").toUpperCase()
     : "";
 
+  const Icon = channel?.type === "city" || channel?.type === "region"
+    ? MapPin
+    : channel?.type === "age" ? UsersRound : Hash;
+
   return initials ? (
     <span className="text-[11px] font-bold leading-none" aria-hidden>
       {initials}
     </span>
   ) : (
-    <Hash className={className} aria-hidden />
+    <Icon className={className} aria-hidden />
   );
 }

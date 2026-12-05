@@ -2,6 +2,7 @@ import { sectionScroller } from "@/components/layout/workspace-scroll";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Bell,
   Check,
   ChevronRight,
   CircleUserRound,
@@ -19,6 +20,9 @@ import { ProfileAvatar } from "@/components/common/user-profile-menu";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthSession, useLogout } from "@/features/auth/api";
+import { DeleteAccountPanel } from "@/features/settings/delete-account-panel";
+import { ContactPreferences, NotificationPreferencesPanel } from "@/features/settings/communication-settings";
+import { DeviceSessions } from "@/features/settings/device-sessions";
 import { AppearanceSettings } from "@/features/settings/appearance-settings";
 import {
   CharacterSettings,
@@ -59,6 +63,9 @@ const sections = [
     label: "My Toli",
     description: "Membership and Toli avatar",
     icon: UsersRound,
+  },
+  {
+    id: "notifications", label: "Notifications", description: "Alerts, quiet hours, and muted rooms", icon: Bell,
   },
   {
     id: "privacy",
@@ -188,6 +195,8 @@ function AccountSettings() {
           </Button>
         </div>
       </SettingsPanel>
+      <DeviceSessions />
+      <DeleteAccountPanel />
       <ConfirmDialog
         open={confirming}
         onOpenChange={(open) => {
@@ -451,6 +460,8 @@ export function SettingsPage() {
                     disabled={saving}
                   />
                 )}
+                {section.id === "notifications" && <NotificationPreferencesPanel />}
+                {section.id === "privacy" && <ContactPreferences />}
                 {section.id === "account" && <AccountSettings />}
               </div>
             </div>

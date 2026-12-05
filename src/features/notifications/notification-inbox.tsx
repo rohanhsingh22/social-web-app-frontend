@@ -19,6 +19,10 @@ function destinationFor(notification: Notification): string | null {
       ? `/connections/${encodeURIComponent(conversationId)}`
       : "/messages";
   }
+  if (notification.type === "channel_mention") {
+    const slug = notification.metadata?.channelSlug;
+    return typeof slug === "string" && slug ? "/channels/" + encodeURIComponent(slug) : null;
+  }
   if (notification.type === "connection_request") return "/connections";
   if (notification.type === "connection_accepted")
     return "/connections?section=connections";

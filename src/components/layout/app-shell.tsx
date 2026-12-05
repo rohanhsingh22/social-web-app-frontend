@@ -8,7 +8,7 @@ import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useAuthSession } from "@/features/auth/api";
 import { BroadcastSidebar } from "@/features/channels/broadcast-sidebar";
-import { useChannels } from "@/features/channels/api";
+import { useChannels, useMyAgeChannel, useMyCityChannel } from "@/features/channels/api";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { useNotificationsSocket } from "@/features/notifications/use-notifications-socket";
 import { useMyToliChannel } from "@/features/toli/api";
@@ -67,6 +67,10 @@ export function AppShell() {
   const channels = channelsQuery.data ?? [];
   const authQuery = useAuthSession();
   const session = authQuery.data;
+  const cityQuery = useMyCityChannel(session?.user.id);
+  const ageQuery = useMyAgeChannel(session?.user.id);
+  const ageChannel = ageQuery.isError ? undefined : ageQuery.currentData ?? undefined;
+  const cityChannel = cityQuery.isError ? undefined : cityQuery.currentData ?? undefined;
   const homeSessionKey = session ? `user:${session.user.id}` : "guest";
   const [visitedHomeFor, setVisitedHomeFor] = useState<string | null>(null);
   const keepHome = homeActive || visitedHomeFor === homeSessionKey;
@@ -135,7 +139,7 @@ export function AppShell() {
       </Link>
 
       <header className="desktop-toolbar">
-        <WorkspaceSwitcher destinations={destinations} channels={channels} toliChannel={toliChannel} />
+        <WorkspaceSwitcher destinations={destinations} channels={channels} toliChannel={toliChannel} cityChannel={cityChannel} ageChannel={ageChannel} />
         <nav className="desktop-dock" aria-label="Main navigation">
           {workspaces.map(({ href, label, Icon }) => (
             <NavLink key={href} to={href} aria-label={label} title={label} className="desktop-tab">
@@ -162,6 +166,8 @@ export function AppShell() {
         activeSlug={activeSlug}
         channels={channels}
         toliChannel={toliChannel}
+        cityChannel={cityChannel}
+        ageChannel={ageChannel}
         isLoading={channelsQuery.isLoading}
         hasError={channelsQuery.isError}
         onRetry={() => void channelsQuery.refetch()}

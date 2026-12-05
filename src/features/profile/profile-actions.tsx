@@ -153,8 +153,10 @@ function ConnectionWidget({
       // status lookup explicitly (create already invalidates UserSearch too;
       // a second refresh is harmless).
       await searchQuery.refetch();
-    } catch {
-      setError(fallbackError);
+    } catch (failure) {
+      const response = failure as { data?: { message?: string } } | null;
+      setError(response?.data?.message === "CONNECTION_REQUESTS_DISABLED"
+        ? "This person has turned off connection requests." : fallbackError);
       await searchQuery.refetch();
     }
   }

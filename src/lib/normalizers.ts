@@ -163,6 +163,7 @@ export function normalizeProfile(value: unknown): Profile {
   const profile = isRecord(record.profile) ? record.profile : record;
   const user = normalizeUser(profile);
   const characterConfig = profile.character_config ?? profile.characterConfig;
+  const mutual = isRecord(profile.mutual) ? profile.mutual : undefined;
 
   return {
     ...user,
@@ -182,15 +183,25 @@ export function normalizeProfile(value: unknown): Profile {
       : undefined,
     ageGroup: asString(profile.ageGroup ?? profile.age_group, ""),
     region: asString(profile.region, ""),
+    country: asString(profile.country, ""),
+    state: asString(profile.state, ""),
     city: asString(profile.city, ""),
     gender: asString(profile.gender, ""),
     characterConfig: isRecord(characterConfig)
       ? normalizeCharacterConfig(characterConfig)
       : undefined,
     primaryLanguage: asString(profile.primaryLanguage ?? profile.primary_language, ""),
-    languages: asStringArray(profile.languages),
-    interests: asStringArray(profile.interests),
     isComplete: asBoolean(profile.isComplete ?? profile.is_complete, false),
+    displayNameChangedAt: asOptionalString(profile.displayNameChangedAt ?? profile.display_name_changed_at),
+    statusText: asOptionalString(profile.statusText),
+    statusExpiresAt: asOptionalString(profile.statusExpiresAt),
+    pinnedThoughtId: asOptionalString(profile.pinnedThoughtId),
+    mutual: mutual ? {
+      count: asNumber(mutual.count, 0),
+      members: Array.isArray(mutual.members) ? mutual.members.filter(isRecord).map((member) => ({
+        publicUserId: asString(member.publicUserId), displayName: asString(member.displayName),
+      })).filter((member) => member.publicUserId && member.displayName) : [],
+    } : undefined,
     publicUserId: asOptionalString(profile.publicUserId ?? profile.public_user_id),
     createdAt: asOptionalString(profile.createdAt ?? profile.created_at),
   };
@@ -426,6 +437,7 @@ const NOTIFICATION_TYPES = [
   "connection_request",
   "connection_accepted",
   "new_dm",
+  "channel_mention",
   "legal_notice",
 ] as const;
 
@@ -568,7 +580,6 @@ export function normalizeSearchUser(value: unknown) {
       ageGroup: asString(profile.ageGroup ?? profile.age_group, ""),
       region: asString(profile.region, ""),
       primaryLanguage: asString(profile.primaryLanguage ?? profile.primary_language, ""),
-      languages: asStringArray(profile.languages),
     },
     connection,
   };
@@ -592,7 +603,6 @@ function normalizeConnectionProfile(value: unknown): ConnectionProfile {
     ageGroup: asString(record.ageGroup ?? record.age_group, ""),
     region: asString(record.region, ""),
     primaryLanguage: asString(record.primaryLanguage ?? record.primary_language, ""),
-    languages: asStringArray(record.languages),
   };
 }
 
@@ -705,7 +715,6 @@ function normalizeDmProfile(value: unknown): DmConversationMember["profile"] {
       record.primaryLanguage ?? record.primary_language,
       "",
     ),
-    languages: asStringArray(record.languages),
   };
 }
 

@@ -35,12 +35,14 @@ function BroadcastLink({ channel, active }: { channel: Channel; active: boolean 
 }
 
 export function BroadcastSidebar({
-  activeSlug, channels, toliChannel, isLoading, hasError, onRetry,
+  activeSlug, channels, toliChannel, cityChannel, ageChannel, isLoading, hasError, onRetry,
   expanded, toggleRef, onToggle,
 }: {
   activeSlug?: string;
   channels: Channel[];
   toliChannel?: Channel;
+  cityChannel?: Channel;
+  ageChannel?: Channel;
   isLoading: boolean;
   hasError: boolean;
   onRetry: () => void;
@@ -50,7 +52,9 @@ export function BroadcastSidebar({
 }) {
   const listRef = useRef<HTMLElement>(null);
   const hasActiveRoom = channels.some(({ slug }) => slug === activeSlug) ||
-    Boolean(toliChannel && toliChannel.slug === activeSlug);
+    Boolean(toliChannel && toliChannel.slug === activeSlug) ||
+    cityChannel?.slug === activeSlug && Boolean(cityChannel) ||
+    ageChannel?.slug === activeSlug && Boolean(ageChannel);
   const toggleLabel = expanded ? "Collapse Live Channels" : "Expand Live Channels";
   const ToggleIcon = expanded ? PanelLeftClose : PanelLeftOpen;
 
@@ -83,6 +87,18 @@ export function BroadcastSidebar({
             <div className="broadcast-group">
               <h3>My Toli</h3>
               <BroadcastLink channel={toliChannel} active={activeSlug === toliChannel.slug} />
+            </div>
+          )}
+          {cityChannel && (
+            <div className="broadcast-group">
+              <h3>My city</h3>
+              <BroadcastLink channel={cityChannel} active={activeSlug === cityChannel.slug} />
+            </div>
+          )}
+          {ageChannel && (
+            <div className="broadcast-group">
+              <h3>Same Age Group</h3>
+              <BroadcastLink channel={ageChannel} active={activeSlug === ageChannel.slug} />
             </div>
           )}
           <div className="broadcast-group">

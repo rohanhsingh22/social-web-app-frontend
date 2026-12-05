@@ -6,22 +6,24 @@ import { broadcastPath } from "@/features/channels/broadcast-path";
 import type { Channel } from "@/types/domain";
 
 export function WorkspaceSwitcher({
-  destinations, channels, toliChannel,
+  destinations, channels, toliChannel, cityChannel, ageChannel,
 }: {
   destinations: { href: string; label: string }[];
   channels: Channel[];
   toliChannel?: Channel;
+  cityChannel?: Channel;
+  ageChannel?: Channel;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
-  const rooms = toliChannel ? [toliChannel, ...channels] : channels;
+  const rooms = [toliChannel, cityChannel, ageChannel].filter((channel): channel is Channel => Boolean(channel)).concat(channels);
   const entries = [
     ...destinations.map((entry) => ({ ...entry, group: "Workspace" })),
     ...rooms.map((channel) => ({
       href: broadcastPath(channel),
       label: channel.name,
-      group: channel.type === "toli" ? "My Toli" : "Live channel",
+      group: channel.type === "toli" ? "My Toli" : channel.type === "city" ? "My city" : channel.id === ageChannel?.id ? "Same Age Group" : "Live channel",
     })),
   ];
   const term = query.trim().toLocaleLowerCase();

@@ -596,6 +596,8 @@ function errorMessage(code: string): string {
       return "You are not a member of this conversation.";
     case "CONNECTION_REQUIRED":
       return "You can only message accepted connections.";
+    case "DIRECT_MESSAGES_DISABLED":
+      return "This person has turned off direct messages.";
     case "BLOCKED":
       return "You have blocked this user or they have blocked you.";
     case "USER_BANNED":

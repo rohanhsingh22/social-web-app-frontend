@@ -26,6 +26,8 @@ import {
   useChannel,
   useChannelMessages,
   useChannels,
+  useMyAgeChannel,
+  useMyCityChannel,
   useLazyChannelMessagesQuery,
 } from "@/features/channels/api";
 import {
@@ -39,6 +41,7 @@ import { useChannelSocket } from "@/features/channels/use-channel-socket";
 import { useDispatch } from "react-redux";
 import type { AppDispatch } from "@/store/store";
 import { baseApi } from "@/rtk/base-api";
+import { ChannelMuteButton } from "@/features/settings/communication-settings";
 import { ChannelGlyph } from "@/features/channels/channel-glyph";
 import { channelColor } from "@/lib/channel-colors";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
@@ -146,10 +149,20 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const dispatch = useDispatch<AppDispatch>();
   const authQuery = useAuthSession();
   const channelsQuery = useChannels();
-  const channelQuery = useChannel(initialSlug);
+  const viewerId = authQuery.data?.user.id;
+  const isCityRoute = initialSlug?.startsWith("city-") ?? false;
+  const cityQuery = useMyCityChannel(isCityRoute ? viewerId : undefined);
+  const isAgeRoute = initialSlug?.startsWith("age-group-") ?? false;
+  const ageQuery = useMyAgeChannel(isAgeRoute ? viewerId : undefined);
+  const membershipQuery = isAgeRoute ? ageQuery : cityQuery;
+  const isMembershipRoute = isCityRoute || isAgeRoute;
+  const channelQuery = useChannel(isMembershipRoute ? undefined : initialSlug);
 
   const channels = channelsQuery.data ?? [];
-  const publicActiveChannel = initialSlug
+  const membershipChannel = membershipQuery.isError ? undefined : membershipQuery.currentData;
+  const publicActiveChannel = isMembershipRoute
+    ? membershipChannel?.slug === initialSlug ? membershipChannel : undefined
+    : initialSlug
     ? (channelQuery.data ??
       channels.find((channel) => channel.slug === initialSlug))
     : (channels.find((channel) => channel.isDefault) ?? channels[0]);
@@ -175,7 +188,6 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     isToliRoute &&
     Boolean(myToliChannelQuery.data) &&
     myToliChannelQuery.data?.slug !== initialSlug;
-  const viewerId = authQuery.data?.user.id;
   const myToliId = myToli?.id ?? authQuery.data?.profile?.toliId;
   const memberChannel =
     isToliRoute &&
@@ -285,12 +297,14 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const hasApiError = isToliRoute
     ? myToliChannelQuery.isError || myToliMessagesQuery.isError
     : channelsQuery.isError ||
+      membershipQuery.isError ||
       channelQuery.isError ||
       publicMessagesQuery.isError;
   const isChannelLoading =
     channelsQuery.isLoading ||
     (Boolean(initialSlug) && !isToliRoute && channelQuery.isLoading) ||
-    (isToliRoute && myToliChannelQuery.isLoading);
+    (isToliRoute && myToliChannelQuery.isLoading) ||
+    (isMembershipRoute && (authQuery.isLoading || membershipQuery.isLoading));
   const hasLoadedChannels = channelsQuery.isSuccess && !isChannelLoading;
   const channelNotFound = isToliRoute
     ? (!myToliChannelQuery.isLoading &&
@@ -454,7 +468,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     online !== null ? online : (activeChannel?.onlineCount ?? 0);
 
   function retryChannel() {
-    for (const query of [channelsQuery, channelQuery, myToliChannelQuery, messagesQuery]) {
+    for (const query of [channelsQuery, channelQuery, membershipQuery, myToliChannelQuery, messagesQuery]) {
       if (query.isError) void query.refetch();
     }
   }
@@ -607,6 +621,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                   {activeChannel ? `${onlineCount.toLocaleString()} online` : "Public rooms"}
                 </p>
               </div>
+              {viewerId && activeChannel && <ChannelMuteButton channel={activeChannel} />}
               {activeChannel?.toli ? (
                 <ToliBadge
                   name={activeChannel.toli.name}

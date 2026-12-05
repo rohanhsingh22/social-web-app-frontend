@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useUpdateMyProfile } from "@/features/profile/api";
+import { ProfileLocationFields } from "@/features/profile/profile-location-fields";
 import { PROFILE_ACTION } from "@/features/profile/profile-presentation";
 import { profileErrorMessage } from "@/lib/profile-errors";
 import {
@@ -20,31 +21,11 @@ import {
   type Profile,
 } from "@/types/domain";
 
+const DISPLAY_NAME_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
+
 const GENDER_OPTIONS = [
   { value: "male", label: "Male" },
   { value: "female", label: "Female" },
-] as const;
-
-const REGION_OPTIONS = [
-  "North America",
-  "South America",
-  "Europe",
-  "Africa",
-  "Asia",
-  "Oceania",
-] as const;
-
-const CITY_OPTIONS = [
-  "New York",
-  "London",
-  "Paris",
-  "Berlin",
-  "Tokyo",
-  "Sydney",
-  "São Paulo",
-  "Lagos",
-  "Mumbai",
-  "Toronto",
 ] as const;
 
 const PRIMARY_LANGUAGE_OPTIONS = [
@@ -61,18 +42,20 @@ const PRIMARY_LANGUAGE_OPTIONS = [
 ] as const;
 
 type ProfileFormState = {
+  statusText: string;
+  statusDurationMinutes: 60 | 240 | 1440;
   displayName: string;
   bio: string;
   dob: string;
   region: string;
+  country: string;
+  state: string;
   city: string;
   gender: CharacterConfig["gender"];
   skinColor: string;
   hairColor: string;
   outfitColor: string;
   primaryLanguage: string;
-  languages: string;
-  interests: string;
 };
 
 function toFormState(profile: Profile): ProfileFormState {
@@ -80,9 +63,13 @@ function toFormState(profile: Profile): ProfileFormState {
 
   return {
     displayName: profile.displayName,
+    statusText: profile.statusText ?? "",
+    statusDurationMinutes: 240,
     bio: profile.bio ?? "",
     dob: profile.dob?.slice(0, 10) ?? "",
     region: profile.region ?? "",
+    country: profile.country ?? "",
+    state: profile.state ?? "",
     city: profile.city ?? "",
     gender: config.gender,
     skinColor:
@@ -92,16 +79,7 @@ function toFormState(profile: Profile): ProfileFormState {
     outfitColor:
       config.outfitColor ?? DEFAULT_CHARACTER_CONFIG.outfitColor ?? "#3b82f6",
     primaryLanguage: profile.primaryLanguage ?? "",
-    languages: profile.languages.join(", "),
-    interests: profile.interests.join(", "),
   };
-}
-
-function splitList(value: string) {
-  return value
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean);
 }
 
 function EditorField({
@@ -171,11 +149,21 @@ export function ProfileEditDialog({
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(() => toFormState(profile));
   const [error, setError] = useState("");
+  const [openedAt, setOpenedAt] = useState(0);
+  const nextNameChange = Date.parse(profile.displayNameChangedAt ?? "") + DISPLAY_NAME_COOLDOWN_MS;
+  const nameLocked = nextNameChange > openedAt;
+  const nameHint = nameLocked
+    ? "You can change it again on " + new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(nextNameChange) + "."
+    : "You can change your display name once every two weeks.";
   const updateProfile = useUpdateMyProfile();
 
   function changeOpen(next: boolean) {
     if (updateProfile.isPending) return;
     if (next) {
+      setOpenedAt(Date.now());
       setForm(toFormState(profile));
       setError("");
     }
@@ -193,24 +181,24 @@ export function ProfileEditDialog({
     event.preventDefault();
     if (updateProfile.isPending) return;
     const displayName = form.displayName.trim();
-    const languages = splitList(form.languages);
-    const interests = splitList(form.interests);
-    if (!displayName || languages.length > 10 || interests.length > 10) {
-      setError(
-        !displayName
-          ? "Enter a display name."
-          : "Use up to 10 languages and 10 interests.",
-      );
+    if (!displayName) {
+      setError("Enter a display name.");
       return;
     }
 
     setError("");
     try {
       await updateProfile.mutateAsync({
-        displayName,
+        ...(displayName !== profile.displayName && !nameLocked && { displayName }),
         bio: form.bio.trim(),
+        ...((form.statusText.trim() !== (profile.statusText ?? "") || form.statusDurationMinutes !== 240) && {
+          statusText: form.statusText.trim(),
+          statusDurationMinutes: form.statusDurationMinutes,
+        }),
         dob: form.dob || undefined,
         region: form.region,
+        country: form.country,
+        state: form.state,
         city: form.city,
         gender: form.gender,
         characterConfig: {
@@ -220,8 +208,6 @@ export function ProfileEditDialog({
           outfitColor: form.outfitColor,
         },
         primaryLanguage: form.primaryLanguage,
-        languages,
-        interests,
       });
       setOpen(false);
     } catch (failure) {
@@ -242,9 +228,10 @@ export function ProfileEditDialog({
         <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
           <div className="sidebar-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
             <EditorSection title="Identity">
-              <EditorField label="Display name">
+              <EditorField label="Display name" hint={nameHint}>
                 <Input
                   autoComplete="nickname"
+                  disabled={nameLocked}
                   required
                   maxLength={80}
                   value={form.displayName}
@@ -253,6 +240,20 @@ export function ProfileEditDialog({
                   }
                 />
               </EditorField>
+              <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+                <EditorField label="Status">
+                  <Input maxLength={80} value={form.statusText} placeholder="Open to chat"
+                    onChange={(event) => changeField("statusText", event.target.value)} />
+                </EditorField>
+                <EditorField label="Clear after">
+                  <Select value={form.statusDurationMinutes} disabled={!form.statusText.trim()}
+                    onChange={(event) => changeField("statusDurationMinutes", Number(event.target.value) as 60 | 240 | 1440)}>
+                    <option value={60}>1 hour</option>
+                    <option value={240}>4 hours</option>
+                    <option value={1440}>24 hours</option>
+                  </Select>
+                </EditorField>
+              </div>
               <EditorField
                 label="Bio"
                 hint={`${form.bio.length}/240 characters`}
@@ -276,29 +277,10 @@ export function ProfileEditDialog({
                     onChange={(event) => changeField("dob", event.target.value)}
                   />
                 </EditorField>
-                <EditorField label="Region">
-                  <Select
-                    value={form.region}
-                    onChange={(event) =>
-                      changeField("region", event.target.value)
-                    }
-                  >
-                    <FieldOptions
-                      choices={REGION_OPTIONS}
-                      value={form.region}
-                    />
-                  </Select>
-                </EditorField>
-                <EditorField label="City">
-                  <Select
-                    value={form.city}
-                    onChange={(event) =>
-                      changeField("city", event.target.value)
-                    }
-                  >
-                    <FieldOptions choices={CITY_OPTIONS} value={form.city} />
-                  </Select>
-                </EditorField>
+                <ProfileLocationFields
+                  value={form}
+                  onChange={(location) => setForm((current) => ({ ...current, ...location }))}
+                />
                 <EditorField label="Primary language">
                   <Select
                     value={form.primaryLanguage}
@@ -313,28 +295,6 @@ export function ProfileEditDialog({
                   </Select>
                 </EditorField>
               </div>
-              <EditorField
-                label="Languages"
-                hint="Separate up to 10 languages with commas."
-              >
-                <Input
-                  value={form.languages}
-                  onChange={(event) =>
-                    changeField("languages", event.target.value)
-                  }
-                />
-              </EditorField>
-              <EditorField
-                label="Interests"
-                hint="Separate up to 10 interests with commas."
-              >
-                <Input
-                  value={form.interests}
-                  onChange={(event) =>
-                    changeField("interests", event.target.value)
-                  }
-                />
-              </EditorField>
             </EditorSection>
 
             <EditorSection title="Character">

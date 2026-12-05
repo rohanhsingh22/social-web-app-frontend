@@ -50,6 +50,7 @@ export const baseApi = createApi({
   baseQuery: baseQueryWithReauth,
   tagTypes: [
     "AuthSession",
+    "Sessions",
     "Channels",
     "Channel",
     "ChannelMessages",
@@ -70,6 +71,7 @@ export const baseApi = createApi({
     "Blocks",
     "Reports",
     "Home",
+    "HomeChat",
     "HomeConnections",
     "HomeOffers",
     "HomePrivacy",

@@ -14,15 +14,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsPanel } from "@/features/settings/settings-panel";
-import type { Thought } from "@/types/domain";
+import { useUpdateMyProfileMutation } from "@/rtk/profile/profile-api";
+import type { PageInfo, Thought } from "@/types/domain";
 
 type UserThoughtsProps = {
   publicUserId?: string;
+  pinnedThoughtId?: string;
   isOwn: boolean;
 };
 
-export function UserThoughts({ publicUserId, isOwn }: UserThoughtsProps) {
+export function UserThoughts({ publicUserId, isOwn, pinnedThoughtId }: UserThoughtsProps) {
+  const [setPinned, pin] = useUpdateMyProfileMutation();
   const [older, setOlder] = useState<Thought[]>([]);
+  const [olderPage, setOlderPage] = useState<PageInfo>();
   const resetKey = isOwn ? "mine" : (publicUserId ?? "unknown");
 
   const mineQuery = useMyThoughtsQuery({ cursor: null }, { skip: !isOwn });
@@ -34,6 +38,7 @@ export function UserThoughts({ publicUserId, isOwn }: UserThoughtsProps) {
 
   useEffect(() => {
     setOlder([]);
+    setOlderPage(undefined);
   }, [resetKey]);
 
   // Guards lazy responses that land after the viewed user changed.
@@ -48,7 +53,7 @@ export function UserThoughts({ publicUserId, isOwn }: UserThoughtsProps) {
     ...initial,
     ...older.filter((thought) => !known.has(thought.id)),
   ];
-  const pageInfo = active.data?.pageInfo;
+  const pageInfo = olderPage ?? active.data?.pageInfo;
 
   function patchOlder(id: string, patch: ThoughtCardPatch) {
     if (patch.type === "delete") {
@@ -63,7 +68,7 @@ export function UserThoughts({ publicUserId, isOwn }: UserThoughtsProps) {
   }
 
   async function loadMore() {
-    const cursor = active.data?.pageInfo.nextCursor;
+    const cursor = pageInfo?.nextCursor;
 
     if (!cursor || loadingMore) {
       return;
@@ -82,6 +87,7 @@ export function UserThoughts({ publicUserId, isOwn }: UserThoughtsProps) {
       return;
     }
 
+    setOlderPage(page.pageInfo);
     setOlder((current) => {
       const ids = new Set([
         ...current.map((thought) => thought.id),
@@ -133,12 +139,17 @@ export function UserThoughts({ publicUserId, isOwn }: UserThoughtsProps) {
           </p>
         ) : null}
 
+        {pin.isError && <p role="alert" className="text-sm text-danger-ink">Could not update your pinned Thought.</p>}
         {items.map((thought) => (
-          <ThoughtCard
-            key={thought.id}
-            thought={thought}
-            onPatch={patchOlder}
-          />
+          <div key={thought.id} className="grid gap-2">
+            <ThoughtCard thought={thought} onPatch={patchOlder} />
+            {isOwn && (
+              <Button size="sm" type="button" variant="outline" className="justify-self-end" disabled={pin.isLoading}
+                onClick={() => void setPinned({ pinnedThoughtId: thought.id === pinnedThoughtId ? null : thought.id })}>
+                {thought.id === pinnedThoughtId ? "Unpin Thought" : "Pin to profile"}
+              </Button>
+            )}
+          </div>
         ))}
 
         {pageInfo?.hasMore ? (

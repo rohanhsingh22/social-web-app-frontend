@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { HomeInviteAudience } from "./home-invite-audience";
 import { formatPresence } from "@/lib/format-presence";
-import { ChevronDown, LogIn, Plus, Shield, Users } from "lucide-react";
+import { ArrowUpRight, ChevronDown, LogIn, Plus, Shield, UsersRound } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PersonRow } from "@/components/common/person-row";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,21 +10,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHomePrivacyQuery, useUpdateHomePrivacyMutation } from "@/features/home/api";
 import { homeErrorMessage } from "@/features/home/home-errors";
 import { useHomeConnectionList } from "@/features/home/use-home";
+import { useHomeSidebarPreference } from "@/features/home/use-home-sidebar-preference";
 import {
   getHomeErrorCode,
   useHomeActions,
 } from "@/features/home/use-home-actions";
 import type { HomeConnection, HomePrivacy } from "@/types/domain";
-import { homePanelClass, homePanelDisclosureClass, homePanelHeaderClass } from "./home-panel-styles";
+const disclosureSummaryClass = "block text-xs font-normal text-ink-muted";
 
-const disclosureSummaryClass =
-  "block text-[11px] leading-tight font-normal tracking-normal text-[#ded3cc]";
-
-export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
+export function HomeConnectionsPanel({ userId, hasHome }: { userId: string; hasHome: boolean }) {
   const { data, connections, isLoading, isError, refetch } = useHomeConnectionList();
-  const onlineCount = connections.filter((connection) => connection.presence === "online").length;
+  const onlineConnections = connections.filter((connection) => connection.presence === "online");
+  const orderedConnections = [...onlineConnections, ...connections.filter((connection) => connection.presence !== "online")];
   const { inviteToHome, requestJoin } = useHomeActions();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useHomeSidebarPreference(userId, "connectionsExpanded");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     text: string;
@@ -57,34 +57,28 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
   }
 
   return (
-    <aside
-      aria-labelledby="home-connections-title"
-      className={homePanelClass}
-    >
-      <h2
-        id="home-connections-title"
-        className={homePanelHeaderClass}
-      >
+    <section aria-labelledby="home-connections-title" className="home-sidebar-card">
+      <h2 id="home-connections-title" className="rounded-t-[inherit]">
         <Button
           variant="plain"
           size="none"
           type="button"
           aria-expanded={expanded}
           aria-controls="home-connections-list"
-          className={`${homePanelDisclosureClass} py-1.5`}
-          onClick={() => setExpanded((current) => !current)}
+          className="home-sidebar-disclosure flex min-h-14 w-full items-center gap-2.5 px-3 py-2 text-left text-sm font-semibold focus-visible:-outline-offset-2"
+          onClick={() => setExpanded(!expanded)}
         >
-          <Users className="size-4 shrink-0 text-[#ffd09b]" aria-hidden />
+          <span className="home-sidebar-icon" aria-hidden><UsersRound className="size-4" /></span>
           <span className="min-w-0 flex-1">
             <span className="block">Connections</span>
             {data && (
               <span className={disclosureSummaryClass}>
-                {connections.length} total · {onlineCount} online
+                {connections.length} total <span aria-hidden>·</span> {onlineConnections.length} online
               </span>
             )}
           </span>
           <ChevronDown
-            className={`ml-auto size-3.5 text-[#ffd09b] motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
+            className={`ml-auto size-4 text-ink-muted motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
             aria-hidden
           />
         </Button>
@@ -92,40 +86,38 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
       <div
         id="home-connections-list"
         hidden={!expanded}
-        className="border-t border-[#f0c68f]/20"
+        className="border-t border-line"
       >
         {isLoading ? (
-          <div className="grid gap-2 px-3 py-2.5" role="status">
+          <div className="grid gap-2 p-3" role="status">
             <span className="sr-only">Loading connections…</span>
             <Skeleton className="h-3.5 w-3/4 bg-white/15" />
             <Skeleton className="h-3.5 w-1/2 bg-white/15" />
           </div>
         ) : isError && connections.length === 0 ? (
-          <div className="px-3 py-2.5 text-xs text-[#ded3cc]">
+          <div className="px-3 py-2.5 text-xs text-ink-muted">
             <p>Couldn't load connections.</p>
             <Button
               variant="link"
               size="sm"
-              className="mt-1 px-0 text-[#ffc37a]"
+              className="mt-1 px-0 text-brand-ink"
               onClick={() => void refetch()}
             >
               Try again
             </Button>
           </div>
         ) : connections.length === 0 ? (
-          <p className="px-3 py-2.5 text-xs text-[#ded3cc]">
-            No connections yet.
-          </p>
+          <p className="px-3 py-4 text-sm text-ink-muted">No connections yet.</p>
         ) : (
           <ul
             aria-label="Home connections"
             tabIndex={0}
-            className="max-h-33 divide-y divide-[#f0c68f]/10 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#ffc37a] sm:max-h-55 [@media(max-height:620px)]:max-h-22 [scrollbar-color:#88715e_transparent] [scrollbar-width:thin]"
+            className="max-h-[min(23rem,42dvh)] space-y-0.5 overflow-y-auto overscroll-contain p-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-ink [scrollbar-width:thin]"
           >
-            {connections.map((connection) => (
+            {orderedConnections.map((connection) => (
               <li
                 key={connection.userId}
-                className="h-11 px-2 hover:bg-white/5"
+                className="min-h-12 rounded-lg px-2 py-0.5 hover:bg-surface-hover focus-within:bg-surface-hover"
               >
                 <ConnectionRow
                   connection={connection}
@@ -138,8 +130,13 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
             ))}
           </ul>
         )}
+        {!isLoading && (data || !isError) && (
+          <Link to="/connections" className="flex min-h-10 items-center justify-between gap-2 border-t border-line px-3 text-xs font-medium text-brand-ink hover:bg-surface-hover focus-visible:-outline-offset-2 focus-visible:outline-brand-ink">
+            View connections <ArrowUpRight className="size-3.5" aria-hidden />
+          </Link>
+        )}
       </div>
-      <HomePrivacySection />
+      <HomePrivacySection userId={userId} />
       {feedback && (
         <p
           role={feedback.error ? "alert" : "status"}
@@ -148,12 +145,12 @@ export function HomeConnectionsPanel({ hasHome }: { hasHome: boolean }) {
           {feedback.text}
         </p>
       )}
-    </aside>
+    </section>
   );
 }
 
-function HomePrivacySection() {
-  const [expanded, setExpanded] = useState(false);
+function HomePrivacySection({ userId }: { userId: string }) {
+  const [expanded, setExpanded] = useHomeSidebarPreference(userId, "privacyExpanded");
   const { data, isError, refetch } = useHomePrivacyQuery();
   const [update, { isLoading }] = useUpdateHomePrivacyMutation();
   const [failed, setFailed] = useState(false);
@@ -168,18 +165,18 @@ function HomePrivacySection() {
   }
 
   return (
-    <div className="border-t border-[#f0c68f]/20">
-      <h3>
+    <div className="rounded-b-[inherit] border-t border-line">
+      <h3 className="rounded-b-[inherit]">
         <Button
           variant="plain"
           size="none"
           type="button"
           aria-expanded={expanded}
           aria-controls="home-privacy-options"
-          className={`${homePanelDisclosureClass} py-1.5`}
-          onClick={() => setExpanded((current) => !current)}
+          className="home-sidebar-disclosure flex min-h-12 w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-semibold focus-visible:-outline-offset-2"
+          onClick={() => setExpanded(!expanded)}
         >
-          <Shield className="size-4 shrink-0 text-[#ffd09b]" aria-hidden />
+          <span className="home-sidebar-icon" aria-hidden><Shield className="size-4" /></span>
           <span className="min-w-0 flex-1">
             <span className="block">Home privacy</span>
             {data && (
@@ -193,17 +190,17 @@ function HomePrivacySection() {
             )}
           </span>
           <ChevronDown
-            className={`ml-auto size-3.5 text-[#ffd09b] motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
+            className={`ml-auto size-4 text-ink-muted motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
             aria-hidden
           />
         </Button>
       </h3>
-      <div id="home-privacy-options" hidden={!expanded} className="border-t border-[#f0c68f]/20">
+      <div id="home-privacy-options" hidden={!expanded} className="border-t border-line">
         {data ? (
           <fieldset
             aria-label="Home privacy options"
             disabled={isLoading}
-            className="min-w-0 divide-y divide-[#f0c68f]/10"
+            className="min-w-0 divide-y divide-line"
           >
             <PrivacyOption
               label="Hide online status"
@@ -213,17 +210,17 @@ function HomePrivacySection() {
             <HomeInviteAudience privacy={data} onChange={(value) => void changePrivacy(value)} />
           </fieldset>
         ) : isError ? (
-          <div className="px-3 py-2 text-xs text-[#ded3cc]" role="alert">
+          <div className="px-3 py-2 text-xs text-ink-muted" role="alert">
             <p>Couldn't load privacy settings.</p>
-            <Button variant="link" size="sm" className="px-0 text-[#ffc37a]" onClick={() => void refetch()}>
+            <Button variant="link" size="sm" className="px-0 text-brand-ink" onClick={() => void refetch()}>
               Try again
             </Button>
           </div>
         ) : expanded && (
-          <p role="status" className="px-3 py-2 text-xs text-[#ded3cc]">Loading privacy settings…</p>
+          <p role="status" className="px-3 py-2 text-xs text-ink-muted">Loading privacy settings…</p>
         )}
         {failed && (
-          <p role="alert" className="border-t border-[#f0c68f]/10 px-3 py-1.5 text-xs text-[#ffb0a0]">
+          <p role="alert" className="border-t border-line px-3 py-1.5 text-xs text-[#ffb0a0]">
             Couldn't save your change. Try again.
           </p>
         )}
@@ -238,7 +235,7 @@ function PrivacyOption({ label, checked, onChange }: {
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 px-3 text-xs text-[#f5eee6] hover:bg-white/5 has-disabled:cursor-wait pointer-coarse:min-h-11">
+    <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 px-3 text-xs text-ink hover:bg-white/5 has-disabled:cursor-wait pointer-coarse:min-h-11">
       {label}
       <Checkbox
         checked={checked}
@@ -286,10 +283,10 @@ function ConnectionRow({
     <PersonRow
       user={connection}
       publicUserId={connection.publicUserId}
-      avatarSize={24}
+      avatarSize={30}
       avatarFallback="icon"
-      className="h-full min-w-0 gap-1.5 text-xs leading-tight [--ink:#f5eee6]"
-      secondaryClassName="mt-0.5 text-[10px] leading-tight text-[#ded3cc] sm:text-[11px]"
+      className="min-h-11 min-w-0 gap-2.5 text-sm leading-tight"
+      secondaryClassName="mt-0.5 text-xs leading-tight"
       secondary={
         <span title={status}>
           <span

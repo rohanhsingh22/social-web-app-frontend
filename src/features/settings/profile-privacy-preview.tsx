@@ -7,7 +7,7 @@ import {
 import { formatBirthday } from "@/features/profile/profile-presentation";
 import { useProfilePreviewQuery } from "@/rtk/profile/profile-api";
 
-export function ProfilePrivacyPreview() {
+export function ProfilePrivacyPreview({ label = "Preview profile", buttonClassName = "settings-action" }: { label?: string; buttonClassName?: string } = {}) {
   const [open, setOpen] = useState(false);
   const preview = useProfilePreviewQuery(undefined, {
     skip: !open,
@@ -18,7 +18,7 @@ export function ProfilePrivacyPreview() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="settings-action">Preview profile</Button>
+        <Button variant="outline" className={buttonClassName}>{label}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogTitle>What other members can see</DialogTitle>
@@ -39,6 +39,7 @@ export function ProfilePrivacyPreview() {
                 <p className="text-sm text-ink-muted">@{profile.username}</p>
               </div>
             </div>
+            {profile.statusText && <p className="text-sm text-ink-muted">{profile.statusText}</p>}
             {profile.bio && <p className="whitespace-pre-wrap text-sm">{profile.bio}</p>}
             <dl className="space-y-1 text-sm">
               {[
@@ -46,10 +47,10 @@ export function ProfilePrivacyPreview() {
                 ["Age range", profile.ageGroup],
                 ["Gender", profile.gender],
                 ["Region", profile.region],
+                ["Country", profile.country],
+                ["State / province", profile.state],
                 ["City", profile.city],
                 ["Primary language", profile.primaryLanguage],
-                ["Other languages", profile.languages?.join(", ")],
-                ["Interests", profile.interests?.join(", ")],
               ].filter(([, value]) => value).map(([label, value]) => (
                 <div className="flex flex-wrap gap-x-2" key={label}>
                   <dt className="font-medium">{label}</dt>

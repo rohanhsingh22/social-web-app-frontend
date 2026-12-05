@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuthSession } from "@/features/auth/api";
 import { useLazyMyProfileQuery } from "@/rtk/profile/profile-api";
 import { useLazyHomePrivacyQuery } from "@/rtk/home/home-api";
-import { useLazySettingsQuery } from "@/rtk/settings/settings-api";
+import { useLazyExportActivityQuery, useLazySettingsQuery, type ExportKind } from "@/rtk/settings/settings-api";
 import { SettingsPanel } from "./settings-panel";
 import { privacyPolicies } from "./privacy-policy-content";
 
@@ -65,20 +65,38 @@ function YourDataControls() {
   const [getProfile] = useLazyMyProfileQuery();
   const [getSettings] = useLazySettingsQuery();
   const [getHomePrivacy] = useLazyHomePrivacyQuery();
+  const [getActivity] = useLazyExportActivityQuery();
+
+  async function collect(kind: ExportKind) {
+    const items: unknown[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await getActivity({ kind, cursor }).unwrap();
+      items.push(...page.items);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    return items;
+  }
 
   async function download() {
     setDownloading(true);
     setFailed(false);
     try {
-      const [currentProfile, currentSettings, homePrivacy] = await Promise.all([
+      const [currentProfile, currentSettings, homePrivacy, thoughts, comments, channelMessages, directMessages, homeMessages] = await Promise.all([
         getProfile().unwrap(),
         getSettings().unwrap(),
         getHomePrivacy().unwrap(),
+        collect("thoughts"),
+        collect("comments"),
+        collect("channel-messages"),
+        collect("direct-messages"),
+        collect("home-messages"),
       ]);
       const exported = {
         exportedAt: new Date().toISOString(),
         profile: currentProfile,
         settings: { ...currentSettings, homePrivacy },
+        thoughts, comments, channelMessages, directMessages, homeMessages,
       };
       const url = URL.createObjectURL(new Blob(
         [JSON.stringify(exported, null, 2)],
@@ -86,7 +104,7 @@ function YourDataControls() {
       ));
       const link = document.createElement("a");
       link.href = url;
-      link.download = "hirotoli-profile-and-settings.json";
+      link.download = "hirotoli-data.json";
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
@@ -97,7 +115,7 @@ function YourDataControls() {
   }
 
   return (
-    <SettingsPanel title="Your information" description="Review your profile, update privacy choices, or download a copy of your profile and settings.">
+    <SettingsPanel title="Your information" description="Review your profile, update privacy choices, or download your profile, settings, and the Thoughts, comments, and messages you wrote.">
       <div className="grid gap-3 p-4">
         {signedIn ? (
           <>
@@ -109,7 +127,7 @@ function YourDataControls() {
             <div>
               <Button onClick={() => void download()} disabled={downloading}>
                 <Download aria-hidden />
-                {downloading ? "Preparing download…" : "Download profile and settings"}
+                {downloading ? "Preparing download…" : "Download my data"}
               </Button>
             </div>
             {failed && <p role="alert" className="text-sm text-danger-ink">Couldn't prepare the download. Try again.</p>}

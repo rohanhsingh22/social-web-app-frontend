@@ -389,10 +389,10 @@ export function ThoughtsFeed() {
         </Button>
       }
     >
-      <div className="mx-auto flex w-full max-w-[50rem] min-w-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
+      <div className="grid min-w-0 gap-4 md:grid-cols-[11.5rem_minmax(0,1fr)] md:gap-6 lg:min-h-0 lg:flex-1 lg:gap-8">
         <nav
           aria-label="Thought feeds"
-          className="sticky top-0 z-10 flex min-w-0 shrink-0 gap-1 rounded-xl border border-line bg-surface p-1 lg:static"
+          className="flex min-w-0 gap-1 self-start rounded-xl border border-line bg-surface p-1 md:grid md:border-0 md:bg-transparent md:p-0"
         >
           {TABS.map(({ id, label, icon: Icon }) => {
             const next = new URLSearchParams(params);
@@ -404,21 +404,21 @@ export function ThoughtsFeed() {
                 to={{ search: next.toString() }}
                 aria-current={tab === id ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-1 py-2 text-center text-xs font-semibold transition-colors sm:px-3 sm:text-sm",
+                  "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-center text-xs font-semibold transition-colors md:justify-start md:gap-2.5 md:px-3 md:text-sm",
                   tab === id
                     ? "bg-brand-soft text-brand-ink"
                     : "text-ink-muted hover:bg-surface-hover hover:text-ink",
                 )}
               >
-                <Icon className="hidden size-4 shrink-0 md:block" aria-hidden />
+                <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden />
                 {label}
               </Link>
             );
           })}
         </nav>
 
-        <section className="min-w-0 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-          <h2 id="thought-feed-title" className="sr-only">{feed.label}</h2>
+        <section className="min-w-0 lg:flex lg:min-h-0 lg:flex-col">
+          <h2 id="thought-feed-title" className="mb-3 shrink-0 text-xl font-semibold tracking-tight">{feed.label}</h2>
           <div className="mb-3 flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 sm:px-4">
             <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-muted sm:flex-row sm:items-center sm:gap-2">
               Sort

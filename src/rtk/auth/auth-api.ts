@@ -8,6 +8,15 @@ import {
 import { normalizeAuthSession } from "@/lib/normalizers";
 import type { AuthSession } from "@/types/domain";
 
+export type AccountSession = {
+  id: string;
+  userAgent: string | null;
+  signInProvider: string | null;
+  createdAt: string;
+  expiresAt: string;
+  current: boolean;
+};
+
 export type AuthProviderInfo = {
   id: string;
   displayName: string;
@@ -68,6 +77,28 @@ export const authApi = baseApi.injectEndpoints({
       },
       invalidatesTags: ["AuthSession"],
     }),
+    sessions: builder.query<AccountSession[], void>({
+      query: () => ({ url: "/auth/sessions", cache: "no-store" }),
+      transformResponse: (response: { data: { sessions: AccountSession[] } }) => response.data.sessions,
+      providesTags: ["Sessions"],
+      keepUnusedDataFor: 0,
+    }),
+    revokeSession: builder.mutation<void, string>({
+      query: (id) => ({ url: "/auth/sessions/" + encodeURIComponent(id), method: "DELETE" }),
+      invalidatesTags: ["Sessions"],
+    }),
+    deleteAccount: builder.mutation<void, { confirmation: "DELETE" }>({
+      query: (body) => ({ url: "/users/me", method: "DELETE", body }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+        } catch {
+          return;
+        }
+        setAccessToken(null);
+        dispatch(baseApi.util.resetApiState());
+      },
+    }),
     logout: builder.mutation<void, void>({
       query: () => ({
         url: "/auth/logout",
@@ -88,6 +119,9 @@ export const authApi = baseApi.injectEndpoints({
 export const {
   useAuthProvidersQuery,
   useAuthSessionQuery,
+  useDeleteAccountMutation,
+  useSessionsQuery,
+  useRevokeSessionMutation,
   useLogoutMutation,
   useRefreshSessionMutation,
 } = authApi;
