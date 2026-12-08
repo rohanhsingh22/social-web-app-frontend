@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { VoicePlayer } from "@/components/chat/voice-composer";
 import { ChatMessageText } from "@/components/chat/chat-emote";
 import { Plus, ShieldCheck } from "lucide-react";
 import { skipToken } from "@reduxjs/toolkit/query";
@@ -61,6 +62,7 @@ function MessageHomeActions({
 export function ChannelMessageRow({
   message,
   own,
+  canGift,
   continuation,
   animateEntrance,
   onHomeAction,
@@ -71,6 +73,7 @@ export function ChannelMessageRow({
 }: {
   message: ChannelMessage;
   own: boolean;
+  canGift?: boolean;
   continuation: boolean;
   animateEntrance: boolean;
   onHomeAction?: (action: HomeAction) => void;
@@ -99,6 +102,7 @@ export function ChannelMessageRow({
           publicUserId={sender.publicUserId}
           toliName={sender.toli?.name}
           side={own ? "left" : "right"}
+          giftMessageId={canGift && !own ? message.id : undefined}
           beforeProfile={
             onHomeAction && (
               <MessageHomeActions
@@ -175,7 +179,7 @@ export function ChannelMessageRow({
                 {time}{" "}
               </time>
             )}
-            <ChatMessageText body={message.body} />
+            {message.voiceAudio ? <VoicePlayer audio={message.voiceAudio} /> : <ChatMessageText body={message.body} />}
           </p>
         </ChannelMessageBody>
       </div>

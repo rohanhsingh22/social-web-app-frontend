@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
-import type { ReactElement, ReactNode, Ref } from "react";
-import { UserRound } from "lucide-react";
+import { useState, type ReactElement, type ReactNode, type Ref } from "react";
+import { Gift, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { HirotoliId } from "@/components/common/hirotoli-id";
 import {
@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { GiftDialog } from "@/features/gifts/gift-ui";
 
 export function UserProfileMenu({
   user,
@@ -25,8 +26,11 @@ export function UserProfileMenu({
   side = "right",
   align = "start",
   sideOffset = 6,
-  profilePath = publicUserId ? `/profile/${encodeURIComponent(publicUserId)}` : undefined,
+  profilePath = publicUserId
+    ? `/profile/${encodeURIComponent(publicUserId)}`
+    : undefined,
   beforeProfile,
+  giftMessageId,
   avatarFallback,
   children,
 }: {
@@ -39,52 +43,84 @@ export function UserProfileMenu({
   sideOffset?: number;
   profilePath?: string;
   beforeProfile?: ReactNode;
+  giftMessageId?: string;
   avatarFallback?: AvatarFallbackStyle;
   children?: ReactNode;
 }) {
+  const [giftOpen, setGiftOpen] = useState(false);
+  const canGift = Boolean(giftMessageId && publicUserId);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent
-        side={side}
-        sideOffset={sideOffset}
-        align={align}
-        className="w-48 p-1 shadow-lg"
-      >
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl bg-surface-muted p-2">
-          <UserAvatar user={user} size={32} fallback={avatarFallback} />
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <p
-                className="min-w-0 truncate text-sm leading-[18px] font-semibold text-ink"
-                title={user.displayName}
-              >
-                {user.displayName}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+        <DropdownMenuContent
+          side={side}
+          sideOffset={sideOffset}
+          onCloseAutoFocus={(event) => {
+            if (giftOpen) event.preventDefault();
+          }}
+          align={align}
+          className="w-48 p-1 shadow-lg"
+        >
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl bg-surface-muted p-2">
+            <UserAvatar user={user} size={32} fallback={avatarFallback} />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <p
+                  className="min-w-0 truncate text-sm leading-[18px] font-semibold text-ink"
+                  title={user.displayName}
+                >
+                  {user.displayName}
+                </p>
+                {toliName && (
+                  <ToliBadge name={toliName} className="shrink-0 px-1.5 py-0" />
+                )}
+              </div>
+              <p className="truncate text-[11px] leading-[14px] text-ink-muted">
+                <HirotoliId
+                  publicUserId={publicUserId}
+                  username={user.username}
+                />
               </p>
-              {toliName && (
-                <ToliBadge name={toliName} className="shrink-0 px-1.5 py-0" />
-              )}
             </div>
-            <p className="truncate text-[11px] leading-[14px] text-ink-muted">
-              <HirotoliId publicUserId={publicUserId} username={user.username} />
-            </p>
           </div>
-        </div>
-        {beforeProfile}
-        {profilePath && (
-          <DropdownMenuItem
-            asChild
-            className="mt-1 min-h-8 cursor-pointer py-1.5 text-xs pointer-coarse:min-h-11"
-          >
-            <Link to={profilePath}>
-              <UserRound className="size-3.5 text-ink-muted" aria-hidden />
-              Visit profile
-            </Link>
-          </DropdownMenuItem>
-        )}
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {beforeProfile}
+          {canGift && (
+            <DropdownMenuItem
+              className="cursor-pointer text-xs"
+              onSelect={() => setGiftOpen(true)}
+            >
+              <Gift className="size-3.5 text-ink-muted" aria-hidden />
+              Send a gift
+            </DropdownMenuItem>
+          )}
+          {profilePath && (
+            <DropdownMenuItem
+              asChild
+              className="mt-1 min-h-8 cursor-pointer py-1.5 text-xs pointer-coarse:min-h-11"
+            >
+              <Link to={profilePath}>
+                <UserRound className="size-3.5 text-ink-muted" aria-hidden />
+                Visit profile
+              </Link>
+            </DropdownMenuItem>
+          )}
+          {children}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {canGift && giftMessageId && publicUserId && (
+        <GiftDialog
+          target={{
+            recipientPublicId: publicUserId,
+            source: "channel",
+            sourceId: giftMessageId,
+          }}
+          name={user.displayName || "this user"}
+          open={giftOpen}
+          onOpenChange={setGiftOpen}
+        />
+      )}
+    </>
   );
 }
 
@@ -98,7 +134,10 @@ export function ProfileAvatar({
   triggerRef,
   children,
 }: {
-  user: AvatarUser & { publicUserId?: string | null; toli?: { name: string } | null };
+  user: AvatarUser & {
+    publicUserId?: string | null;
+    toli?: { name: string } | null;
+  };
   publicUserId?: string | null;
   toliName?: string | null;
   size?: number;

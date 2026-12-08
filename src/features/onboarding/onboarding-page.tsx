@@ -208,7 +208,7 @@ export function OnboardingPage() {
       >
         <DialogHeader className="shrink-0 border-b border-line px-5 py-4 pr-16 text-left">
           <DialogTitle>Complete your profile</DialogTitle>
-          <DialogDescription>Save your display name to finish setup. Everything else is optional.</DialogDescription>
+          <DialogDescription>Save your display name to finish setup and get 50 Event Coins. Everything else is optional.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="sidebar-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">

@@ -51,8 +51,16 @@ export function useNotificationsSocket(enabled: boolean) {
       socket.io.on("reconnect", refreshConnectionViews);
 
       socket.on("notification:new", () => {
-        dispatchRef.current(baseApi.util.invalidateTags(["Notifications", "DmConversations"]));
+        dispatchRef.current(baseApi.util.invalidateTags(["Notifications", "DmConversations", "GiftWallet", "GiftProfile"]));
       });
+
+      const refreshDmHistory = ({ conversationId }: { conversationId?: string }) => {
+        if (conversationId) {
+          dispatchRef.current(baseApi.util.invalidateTags(["DmConversations", { type: "DmMessages", id: conversationId }]));
+        }
+      };
+      socket.on("dm:gifts:changed", refreshDmHistory);
+      socket.on("dm:reactions:changed", refreshDmHistory);
 
       socket.io.on("reconnect_attempt", () => {
         void ensureFreshAccessToken().then((freshToken) => {

@@ -19,6 +19,12 @@ function destinationFor(notification: Notification): string | null {
       ? `/connections/${encodeURIComponent(conversationId)}`
       : "/messages";
   }
+  if (notification.type === "gift_received") {
+    const conversationId = notification.metadata?.conversationId;
+    return typeof conversationId === "string" && conversationId
+      ? `/connections/${encodeURIComponent(conversationId)}`
+      : "/profile?section=gifts";
+  }
   if (notification.type === "channel_mention") {
     const slug = notification.metadata?.channelSlug;
     return typeof slug === "string" && slug ? "/channels/" + encodeURIComponent(slug) : null;

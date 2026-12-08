@@ -80,6 +80,8 @@ export const baseApi = createApi({
     "HomeOffers",
     "HomePrivacy",
     "Characters",
+    "GiftWallet",
+    "GiftProfile",
     "HomeWorld",
   ],
   endpoints: () => ({}),

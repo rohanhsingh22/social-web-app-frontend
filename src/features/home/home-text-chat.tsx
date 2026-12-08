@@ -2,7 +2,10 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent
 import { ChevronUp, Maximize2, MessageCircle, Minimize2, Minus, Send } from "lucide-react";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
+import { GiftButton } from "@/features/gifts/gift-ui";
 import { ChatComposerInput } from "@/components/chat/chat-composer-input";
+import { VoicePlayer } from "@/components/chat/voice-composer";
+import { ChatReactionButton } from "@/components/chat/chat-reaction-button";
 import { ChatMessageText } from "@/components/chat/chat-emote";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { getHomeErrorCode } from "@/features/home/use-home-actions";
@@ -78,7 +81,21 @@ export function HomeTextChat(props: ChatProps) {
     }
   }
 
-  const threadProps = { ...props, draft, setDraft, sending, sendError: error, sendDraft };
+  const voiceRetry = useRef<{ audio: string; id: string } | null>(null);
+
+  async function sendVoice(audio: string) {
+    if (inFlight.current) throw new Error("A message is already being sent.");
+    inFlight.current = true;
+    try {
+      if (voiceRetry.current?.audio !== audio) voiceRetry.current = { audio, id: crypto.randomUUID() };
+      await send({ homeId: props.homeId, clientId: voiceRetry.current.id, voiceAudio: audio }).unwrap();
+      voiceRetry.current = null;
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  const threadProps = { ...props, draft, setDraft, sending, sendError: error, sendDraft, sendVoice };
   const fullSize = maximized && !minimized;
   const SizeIcon = fullSize ? Minimize2 : Maximize2;
   const sizeLabel = fullSize ? "Restore chat size" : "Maximize Home chat";
@@ -169,9 +186,10 @@ type ChatThreadProps = ChatProps & {
   sending: boolean;
   sendError: string;
   sendDraft: () => Promise<void>;
+  sendVoice: (audio: string) => Promise<void>;
 };
 
-function HomeChatThread({ homeId, userId, draft, setDraft, sending, sendError, sendDraft }: ChatThreadProps) {
+function HomeChatThread({ homeId, userId, draft, setDraft, sending, sendError, sendDraft, sendVoice }: ChatThreadProps) {
   const query = useHomeChatInfiniteQuery({ homeId, userId }, { pollingInterval: 15_000, refetchOnMountOrArgChange: true });
   const [olderFailed, setOlderFailed] = useState(false);
   const log = useRef<HTMLDivElement>(null);
@@ -242,9 +260,14 @@ function HomeChatThread({ homeId, userId, draft, setDraft, sending, sendError, s
                 <UserAvatar user={message.sender} size={24} fallback="initial" />
               </span>
               <span className="min-w-0 flex-1 truncate text-xs font-semibold">{message.sender.id === userId ? "You" : message.sender.displayName}</span>
+              {message.sender.id !== userId && message.sender.publicUserId && (
+                <GiftButton target={{ source: "home", sourceId: message.id, recipientPublicId: message.sender.publicUserId }}
+                  name={message.sender.displayName} compact />
+              )}
               <time className="shrink-0 text-[11px] text-ink-muted" dateTime={message.createdAt}>{timeFormat.format(new Date(message.createdAt))}</time>
             </div>
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm"><ChatMessageText body={message.body} /></p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.voiceAudio ? <VoicePlayer audio={message.voiceAudio} /> : <ChatMessageText body={message.body} />}</p>
+            <ChatReactionButton scope="home" chatId={homeId} messageId={message.id} reaction={message.reaction} disabled={denied} />
           </div>
         ))}
       </div>
@@ -253,13 +276,29 @@ function HomeChatThread({ homeId, userId, draft, setDraft, sending, sendError, s
         {chatMessageLength(draft) > CHAT_MESSAGE_MAX_LENGTH && (
           <p role="status" className="mb-2 text-xs text-danger-ink">Messages can be up to {CHAT_MESSAGE_MAX_LENGTH} characters.</p>
         )}
-        <div className="flex items-end gap-2">
-          <ChatComposerInput aria-label="Message your Home" placeholder="Message your Home" sendOnEnter
-            value={draft} onValueChange={setDraft} disabled={sending}
-            className="min-h-14 max-h-28 rounded-xl bg-surface-muted" />
-          <Button type="submit" size="icon" className="size-11 rounded-xl" disabled={!draft.trim() || sending || chatMessageLength(draft) > CHAT_MESSAGE_MAX_LENGTH} aria-label="Send message">
-            <Send className="size-4" aria-hidden />
-          </Button>
+        <div className="rounded-xl border border-line-strong bg-surface-muted focus-within:border-[var(--ring)]">
+          <ChatComposerInput
+            aria-label="Message your Home"
+            placeholder="Message your Home"
+            variant="plain"
+            sendOnEnter
+            value={draft}
+            onValueChange={setDraft}
+            disabled={sending}
+            voice={{
+              scopeId: homeId,
+              disabled: denied || sending,
+              onSend: async (audio) => {
+                atBottom.current = true;
+                await sendVoice(audio);
+              },
+            }}
+            actions={
+              <Button type="submit" size="icon" className="size-11 rounded-xl" disabled={!draft.trim() || sending || chatMessageLength(draft) > CHAT_MESSAGE_MAX_LENGTH} aria-label="Send message">
+                <Send className="size-4" aria-hidden />
+              </Button>
+            }
+          />
         </div>
       </form>
     </div>

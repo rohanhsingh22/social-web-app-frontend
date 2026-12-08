@@ -21,7 +21,11 @@ import { CHAT_MESSAGE_MAX_LENGTH, chatMessageLength } from "@/lib/chat-message";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { GiftButton } from "@/features/gifts/gift-ui";
+import { Gift } from "lucide-react";
 import { ChatComposerInput } from "@/components/chat/chat-composer-input";
+import { VoicePlayer } from "@/components/chat/voice-composer";
+import { ChatReactionButton } from "@/components/chat/chat-reaction-button";
 import { ChatMessageText } from "@/components/chat/chat-emote";
 import type { DirectMessage, DmConversationMember } from "@/types/domain";
 
@@ -135,10 +139,12 @@ export function DmThread({
     }));
   }
 
+  const historyIds = new Set([...messageState.older, ...initialMessages].map(({ id }) => id));
+  const initialIds = new Set(initialMessages.map(({ id }) => id));
   const visibleMessages = [
-    ...messageState.older,
+    ...messageState.older.filter(({ id }) => !initialIds.has(id)),
     ...initialMessages,
-    ...messageState.live,
+    ...messageState.live.filter(({ id }) => !historyIds.has(id)),
   ];
   const nextCursor = messageState.cursor;
 
@@ -234,6 +240,11 @@ export function DmThread({
       retryAfterMs: result.retryAfterMs,
     });
     setMessage(body);
+  }
+
+  async function sendVoice(audio: string) {
+    const result = await sendMessage("", audio);
+    if (!result.ok) throw new Error("Voice message could not be sent.");
   }
 
   async function handleLoadOlder() {
@@ -363,6 +374,10 @@ export function DmThread({
             </p>
           )}
         </div>
+        {isLoggedIn && !banned && !muted && otherProfile?.publicUserId && (
+          <GiftButton target={{ source: "dm", sourceId: conversationId, recipientPublicId: otherProfile.publicUserId }}
+            name={otherUserName} compact />
+        )}
       </header>
 
       {/* Messages */}
@@ -412,6 +427,8 @@ export function DmThread({
           <DmMessageRow
             key={item.id}
             message={item}
+            conversationId={conversationId}
+            reactionsDisabled={!isLoggedIn || banned || muted}
             isOwn={item.senderId === userId}
             onReport={() =>
               setReportTarget({ targetDirectMessageId: item.id })
@@ -485,6 +502,11 @@ export function DmThread({
                         ? "Connecting..."
                         : "Type a message…"
                 }
+                voice={{
+                  scopeId: conversationId,
+                  disabled: !isLoggedIn || banned || muted || status !== "connected" || sendState.status === "sending",
+                  onSend: sendVoice,
+                }}
                 actions={(
                   <>
                     <span
@@ -534,9 +556,13 @@ export function DmThread({
 function DmMessageRow({
   message,
   isOwn,
+  conversationId,
+  reactionsDisabled,
   onReport,
 }: {
   message: DirectMessage;
+  conversationId: string;
+  reactionsDisabled: boolean;
   isOwn: boolean;
   onReport: () => void;
 }) {
@@ -572,7 +598,18 @@ function DmMessageRow({
             {senderProfile.displayName || senderProfile.username}
           </p>
         ) : null}
-        <p className="break-words whitespace-pre-wrap"><ChatMessageText body={message.body} /></p>
+        {message.giftKey ? (
+          <div className="my-1 flex items-center gap-2 rounded-lg border border-current/25 px-2 py-1.5">
+            <Gift className="size-4 shrink-0" aria-hidden />
+            <span>{message.body}</span>
+          </div>
+        ) : (
+          <p className="break-words whitespace-pre-wrap">{message.voiceAudio ? <VoicePlayer audio={message.voiceAudio} /> : <ChatMessageText body={message.body} />}</p>
+        )}
+        {!message.giftKey && (
+          <ChatReactionButton scope="dm" chatId={conversationId} messageId={message.id}
+            reaction={message.reaction} disabled={reactionsDisabled} />
+        )}
         <time className="block text-xs opacity-60">
           {new Intl.DateTimeFormat("en", {
             hour: "numeric",

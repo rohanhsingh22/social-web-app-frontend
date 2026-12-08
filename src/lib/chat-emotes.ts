@@ -7,6 +7,7 @@ export const chatEmoteGroups = [
   { label: "Humor", emotes: [
     { id: "blob_laugh", label: "Crack-up" },
     { id: "blob_dead", label: "I’m dead" },
+    { id: "skull", label: "Skull", glyph: "💀" },
     { id: "blob_tease", label: "Teasing" },
     { id: "blob_awkward", label: "Awkward" },
     { id: "blob_mischief", label: "Mischief" },
@@ -52,9 +53,12 @@ export const chatEmoteGroups = [
 ] as const;
 
 export type ChatEmote = (typeof chatEmoteGroups)[number]["emotes"][number];
-export type ChatEmoteId = ChatEmote["id"];
+type BlobChatEmote = Exclude<ChatEmote, { glyph: string }>;
+export type ChatEmoteId = BlobChatEmote["id"];
 export const chatEmotes = chatEmoteGroups.flatMap<ChatEmote>(({ emotes }) => emotes);
-const emotesById = new Map<string, ChatEmote>(chatEmotes.map((emote) => [emote.id, emote]));
+const emotesById = new Map<string, BlobChatEmote>(
+  chatEmotes.filter((emote): emote is BlobChatEmote => !("glyph" in emote)).map((emote) => [emote.id, emote]),
+);
 
 export const chatEmotePattern = /:(blob_[a-z_]{1,20}):/g;
 

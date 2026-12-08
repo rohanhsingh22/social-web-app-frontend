@@ -43,6 +43,7 @@ export type ThoughtAuthor = {
 };
 
 export type ChannelMessage = {
+  voiceAudio?: string;
   id: string;
   channelId: string;
   sender: UserSummary;
@@ -113,7 +114,12 @@ export type DmRecipientPresence = {
   offlineForSeconds: number | null;
 };
 
+export type ChatReaction = { count: number; reacted: boolean };
+
 export type DirectMessage = {
+  reaction?: ChatReaction;
+  giftKey?: string;
+  voiceAudio?: string;
   id: string;
   conversationId: string;
   senderId: string;
@@ -332,6 +338,7 @@ export type NotificationType =
   | "connection_accepted"
   | "new_dm"
   | "channel_mention"
+  | "gift_received"
   | "legal_notice";
 
 export type Notification = {

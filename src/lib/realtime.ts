@@ -15,6 +15,7 @@ export type ChannelSocketStatus =
   | "disconnected";
 
 export type ChannelMessagePayload = {
+  voiceAudio?: string;
   id: string;
   channelId: string;
   senderId: string;
@@ -69,6 +70,7 @@ export type DmSocketStatus =
   | "disconnected";
 
 export type DmMessagePayload = {
+  voiceAudio?: string;
   id: string;
   conversationId: string;
   senderId: string;

@@ -52,7 +52,9 @@ export function ChatEmotePicker({
                     onPick(emote);
                   }}
                 >
-                  <ChatEmoteImage emote={emote} decorative />
+                  {"glyph" in emote
+                    ? <span aria-hidden>{emote.glyph}</span>
+                    : <ChatEmoteImage emote={emote} decorative />}
                 </DropdownMenuItem>
               ))}
             </div>

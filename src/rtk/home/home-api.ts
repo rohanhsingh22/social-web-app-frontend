@@ -21,6 +21,8 @@ import type {
 } from "@/types/domain";
 
 export type HomeChatMessage = {
+  reaction?: import("@/types/domain").ChatReaction;
+  voiceAudio?: string;
   id: string;
   body: string;
   createdAt: string;
@@ -83,7 +85,7 @@ export const homeApi = baseApi.injectEndpoints({
       providesTags: (_data, _error, { homeId }) => [{ type: "HomeChat", id: homeId }, "Home", "Blocks"],
       keepUnusedDataFor: 0,
     }),
-    sendHomeChatMessage: builder.mutation<HomeChatMessage, { homeId: string; body: string; clientId: string }>({
+    sendHomeChatMessage: builder.mutation<HomeChatMessage, { homeId: string; body?: string; voiceAudio?: string; clientId: string }>({
       query: ({ homeId, ...body }) => ({
         url: "/home/" + encodeURIComponent(homeId) + "/chat", method: "POST", body,
       }),

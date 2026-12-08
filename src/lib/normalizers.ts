@@ -438,6 +438,7 @@ const NOTIFICATION_TYPES = [
   "connection_accepted",
   "new_dm",
   "channel_mention",
+  "gift_received",
   "legal_notice",
 ] as const;
 
@@ -690,6 +691,7 @@ export function normalizeChannelMessage(value: unknown): ChannelMessage {
     channelId: asString(record.channelId ?? record.channel_id, ""),
     sender,
     body: asString(record.body ?? record.message ?? record.text, ""),
+    ...(typeof record.voiceAudio === "string" && { voiceAudio: record.voiceAudio }),
     createdAt: asString(record.createdAt ?? record.created_at, new Date().toISOString()),
     status: asString(record.status, "active") as ChannelMessage["status"],
   };
@@ -765,6 +767,11 @@ export function normalizeDirectMessage(value: unknown): DirectMessage {
     conversationId: asString(record.conversationId ?? record.conversation_id, ""),
     senderId: asString(record.senderId ?? record.sender_id, ""),
     body: asString(record.body ?? record.text, ""),
+    ...(typeof record.giftKey === "string" && { giftKey: record.giftKey }),
+    ...(isRecord(record.reaction) && typeof record.reaction.count === "number" && {
+      reaction: { count: record.reaction.count, reacted: record.reaction.reacted === true },
+    }),
+    ...(typeof record.voiceAudio === "string" && { voiceAudio: record.voiceAudio }),
     createdAt: asString(
       record.createdAt ?? record.created_at,
       new Date().toISOString(),

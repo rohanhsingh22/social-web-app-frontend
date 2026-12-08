@@ -13,6 +13,7 @@ import { CHAT_MESSAGE_MAX_LENGTH, chatMessageLength } from "@/lib/chat-message";
 import { cn } from "@/lib/utils";
 import { chatDraftContent, chatDraftSchema, limitChatDraftContent } from "./chat-draft";
 import { ChatEmotePicker } from "./chat-emote-picker";
+import { VoiceComposer, type VoiceComposerOptions } from "./voice-composer";
 
 function draftState(value: string) {
   const doc = chatDraftSchema.node("doc", null, [chatDraftSchema.node("paragraph", null, chatDraftContent(value))]);
@@ -42,6 +43,7 @@ type ComposerProps = {
   className?: string;
   sendOnEnter?: boolean;
   actions?: ReactNode;
+  voice?: VoiceComposerOptions & { scopeId?: string };
 };
 
 export function ChatComposerInput(props: ComposerProps) {
@@ -142,7 +144,9 @@ export function ChatComposerInput(props: ComposerProps) {
         if (!view || !view.editable || !emote) return;
 
         event.preventDefault();
-        const transaction = view.state.tr.replaceSelectionWith(chatDraftSchema.nodes.emote.create({ id: emote.id }));
+        const transaction = "glyph" in emote
+          ? view.state.tr.insertText(emote.glyph)
+          : view.state.tr.replaceSelectionWith(chatDraftSchema.nodes.emote.create({ id: emote.id }));
         view.dispatch(closeHistory(transaction).scrollIntoView());
         view.focus();
       }}
@@ -150,18 +154,30 @@ export function ChatComposerInput(props: ComposerProps) {
   );
   const field = <div ref={host} className="min-w-0 flex-1" />;
 
-  return actions ? (
+  const renderToolbar = (voiceTrigger?: ReactNode, voicePreview?: ReactNode) => (
     <>
-      {field}
+
+      {voicePreview}
       <div className="flex items-center justify-between gap-2 px-4 pb-2">
-        {emotePicker}
+        <div className="flex items-center">
+          {emotePicker}
+          {voiceTrigger}
+        </div>
         <div className="flex items-center gap-2">{actions}</div>
       </div>
     </>
-  ) : (
-    <>
-      {emotePicker}
-      {field}
-    </>
   );
+
+  if (props.voice) {
+    return (
+      <>
+        {field}
+        <VoiceComposer key={props.voice.scopeId} disabled={props.voice.disabled} onSend={props.voice.onSend}>
+          {renderToolbar}
+        </VoiceComposer>
+      </>
+    );
+  }
+
+  return actions ? <>{field}{renderToolbar()}</> : <>{emotePicker}{field}</>;
 }

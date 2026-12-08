@@ -20,7 +20,7 @@ type DmSocketApi = {
   error: DmErrorPayload | null;
   banned: boolean;
   muted: boolean;
-  sendMessage: (body: string) => Promise<SendResult>;
+  sendMessage: (body: string, voiceAudio?: string) => Promise<SendResult>;
 };
 
 export function useDmSocket(
@@ -177,8 +177,8 @@ export function useDmSocket(
       error: socketMeta.error,
       banned,
       muted,
-      sendMessage: (body: string) =>
-        sendDmMessage(socketRef.current, conversationIdRef.current, body),
+      sendMessage: (body: string, voiceAudio?: string) =>
+        sendDmMessage(socketRef.current, conversationIdRef.current, body, voiceAudio),
     }),
     [status, socketMeta.error, banned, muted],
   );
@@ -188,6 +188,7 @@ function sendDmMessage(
   socket: Socket | null,
   conversationId: string | undefined,
   body: string,
+  voiceAudio?: string,
 ): Promise<SendResult> {
   return new Promise((resolve) => {
     if (!socket || !socket.connected) {
@@ -200,22 +201,29 @@ function sendDmMessage(
       return;
     }
 
+    if (voiceAudio) {
+      void socket.timeout(10000).emitWithAck("dm:message:send", { conversationId, voiceAudio })
+        .then(handleAck, () => resolve({ ok: false, code: "NO_ACK" }));
+      return;
+    }
     socket.emit(
       "dm:message:send",
       { conversationId, body },
-      (ack: DmSendAck | undefined) => {
-        if (!ack) {
-          resolve({ ok: false, code: "NO_ACK" });
-          return;
-        }
-
-        if (ack.ok) {
-          resolve({ ok: true, message: normalizeDmMessageForSocket(ack.message) });
-          return;
-        }
-
-        resolve({ ok: false, code: ack.code, retryAfterMs: ack.retryAfterMs });
-      },
+      handleAck,
     );
+
+    function handleAck(ack: DmSendAck | undefined) {
+      if (!ack) {
+        resolve({ ok: false, code: "NO_ACK" });
+        return;
+      }
+
+      if (ack.ok) {
+        resolve({ ok: true, message: normalizeDmMessageForSocket(ack.message) });
+        return;
+      }
+
+      resolve({ ok: false, code: ack.code, retryAfterMs: ack.retryAfterMs });
+    }
   });
 }

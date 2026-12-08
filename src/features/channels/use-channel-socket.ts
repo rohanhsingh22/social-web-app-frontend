@@ -28,7 +28,7 @@ type ChannelSocketApi = {
   error: ChannelErrorPayload | null;
   banned: boolean;
   muted: boolean;
-  sendMessage: (body: string) => Promise<SendResult>;
+  sendMessage: (body: string, voiceAudio?: string) => Promise<SendResult>;
   setReaction: SetChannelReaction;
 };
 
@@ -244,8 +244,8 @@ export function useChannelSocket(
       error: channelMeta.error,
       banned,
       muted,
-      sendMessage: (body: string) =>
-        sendChannelMessage(socketRef.current, channelIdRef.current, body),
+      sendMessage: (body: string, voiceAudio?: string) =>
+        sendChannelMessage(socketRef.current, channelIdRef.current, body, voiceAudio),
       setReaction: async (messageId, emoji, reacted) => {
         const socket = socketRef.current;
         const currentChannel = channelIdRef.current;
@@ -267,6 +267,7 @@ function sendChannelMessage(
   socket: Socket | null,
   channelId: string | undefined,
   body: string,
+  voiceAudio?: string,
 ): Promise<SendResult> {
   return new Promise((resolve) => {
     if (!socket || !socket.connected) {
@@ -279,22 +280,29 @@ function sendChannelMessage(
       return;
     }
 
+    if (voiceAudio) {
+      void socket.timeout(10000).emitWithAck("channel:message:send", { channelId, voiceAudio })
+        .then(handleAck, () => resolve({ ok: false, code: "NO_ACK" }));
+      return;
+    }
     socket.emit(
       "channel:message:send",
       { channelId, body },
-      (ack: SendAck | undefined) => {
-        if (!ack) {
-          resolve({ ok: false, code: "NO_ACK" });
-          return;
-        }
-
-        if (ack.ok) {
-          resolve({ ok: true, message: normalizeChannelMessage(ack.message) });
-          return;
-        }
-
-        resolve({ ok: false, code: ack.code, retryAfterMs: ack.retryAfterMs });
-      },
+      handleAck,
     );
+
+    function handleAck(ack: SendAck | undefined) {
+      if (!ack) {
+        resolve({ ok: false, code: "NO_ACK" });
+        return;
+      }
+
+      if (ack.ok) {
+        resolve({ ok: true, message: normalizeChannelMessage(ack.message) });
+        return;
+      }
+
+      resolve({ ok: false, code: ack.code, retryAfterMs: ack.retryAfterMs });
+    }
   });
 }

@@ -8,6 +8,7 @@ import {
   Check,
   CircleUserRound,
   Copy,
+  Gift,
   LockKeyhole,
   Languages,
   MapPin,
@@ -31,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProfileGifts } from "@/features/gifts/gift-ui";
 import { useAuthSession } from "@/features/auth/api";
 import { useMyProfile, usePublicProfile } from "@/features/profile/api";
 import { ProfileActions } from "@/features/profile/profile-actions";
@@ -51,6 +53,7 @@ import { DEFAULT_CHARACTER_CONFIG, type Profile } from "@/types/domain";
 const sections = [
   { id: "about", label: "About", icon: CircleUserRound },
   { id: "thoughts", label: "Thoughts", icon: MessageSquare },
+  { id: "gifts", label: "Gifts", icon: Gift },
   { id: "avatar", label: "Character", icon: Aperture },
   { id: "visitors", label: "Profile visits", icon: UsersRound },
 ] as const;
@@ -372,6 +375,13 @@ function ProfileContent({
                 <ProfileHighlights profile={profile} publicUserId={profile.publicUserId ?? publicUserId} />
                 <ProfileAbout profile={profile} isOwn={isOwn} />
               </div>
+            )}
+            {selected.id === "gifts" && (
+              <ProfileGifts
+                isOwn={isOwn}
+                publicId={profile.publicUserId ?? publicUserId}
+                name={profile.displayName}
+              />
             )}
             {selected.id === "thoughts" && (
               <UserThoughts

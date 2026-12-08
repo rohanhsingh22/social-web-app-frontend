@@ -522,6 +522,11 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     setMessage(body);
   }
 
+  async function sendVoice(audio: string) {
+    const result = await sendMessage("", audio);
+    if (!result.ok) throw new Error("Voice message could not be sent.");
+  }
+
   async function handleLoadOlder() {
     if (!activeChannel || !nextCursor || (isToliRoute && !toliScope)) {
       return;
@@ -832,6 +837,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                           reactions={reactions}
                           setReaction={updateReaction}
                           own={own}
+                          canGift={Boolean(viewerId)}
                           continuation={continuation}
                           animateEntrance={liveMessageIds.has(item.id)}
                           invitePending={invitePending}
@@ -907,6 +913,11 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                             ? "Your account is muted"
                             : "Type a message…"
                       }
+                      voice={{
+                        scopeId: activeChannel?.id,
+                        disabled: !isLoggedIn || banned || muted || status !== "connected" || sendState.status === "sending",
+                        onSend: sendVoice,
+                      }}
                       actions={(
                         <>
                           <span

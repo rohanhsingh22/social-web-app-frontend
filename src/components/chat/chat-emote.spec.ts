@@ -18,6 +18,14 @@ describe("chat emotes", () => {
     expect(everyday?.emotes).toContainEqual({ id: "blob_thumbs_up", label: "Thumbs Up" });
   });
 
+  it("offers a Unicode Skull in Humor", () => {
+    const humor = chatEmoteGroups.find(({ label }) => label === "Humor");
+    expect(humor?.emotes).toContainEqual({ id: "skull", label: "Skull", glyph: "💀" });
+    const doc = chatDraftSchema.node("doc", null, [chatDraftSchema.node("paragraph", null, chatDraftContent("💀"))]);
+    expect(doc.textContent).toBe("💀");
+    expect(renderToStaticMarkup(createElement(ChatMessageText, { body: doc.textContent }))).toBe("💀");
+  });
+
   it("renders known emotes inline and leaves other text and Unicode intact", () => {
     const suffix = " :blob_unknown: 🙂";
     const body = "Hi :blob_peek:" + suffix;

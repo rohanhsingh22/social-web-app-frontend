@@ -81,7 +81,7 @@ export const profileApi = baseApi.injectEndpoints({
         body: input,
       }),
       transformResponse: (response: unknown) => normalizeProfile(response),
-      invalidatesTags: ["AuthSession", "Profile", { type: "Channel", id: "MY_CITY" }, { type: "Channel", id: "MY_AGE_GROUP" }],
+      invalidatesTags: ["AuthSession", "Profile", "GiftWallet", "Characters", { type: "Channel", id: "MY_CITY" }, { type: "Channel", id: "MY_AGE_GROUP" }],
     }),
     displayNameAvailability: builder.query<DisplayNameAvailability, string>({
       query: (displayName) =>
