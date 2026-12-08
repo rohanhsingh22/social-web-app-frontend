@@ -28,10 +28,17 @@ export function YourDataPage() {
                 Preview copy pending publication.
               </p>
             )}
-            {policy.sections.map(({ title, text }) => (
+            {policy.sections.map(({ title, text, links }) => (
               <section key={title}>
                 <h2 className="mb-1 text-lg font-semibold">{title}</h2>
                 <p className="leading-7 text-ink-muted">{text}</p>
+                {links && (
+                  <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    {links.map(({ label, href }) => (
+                      <li key={href}><a className="text-brand-ink underline" href={href}>{label}</a></li>
+                    ))}
+                  </ul>
+                )}
               </section>
             ))}
           </article>

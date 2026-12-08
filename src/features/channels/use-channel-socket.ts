@@ -10,11 +10,17 @@ import {
   type ChannelSocketStatus,
   type SendAck,
 } from "@/lib/realtime";
-import type { ChannelMessage } from "@/types/domain";
+import type { ChannelMessage, ChannelReactionEmoji } from "@/types/domain";
 
 type SendResult =
   | { ok: true; message: ChannelMessage }
   | { ok: false; code: string; retryAfterMs?: number };
+
+export type SetChannelReaction = (
+  messageId: string,
+  emoji: ChannelReactionEmoji,
+  reacted: boolean,
+) => Promise<{ ok: true } | { ok: false; code: string }>;
 
 type ChannelSocketApi = {
   status: ChannelSocketStatus;
@@ -23,6 +29,7 @@ type ChannelSocketApi = {
   banned: boolean;
   muted: boolean;
   sendMessage: (body: string) => Promise<SendResult>;
+  setReaction: SetChannelReaction;
 };
 
 export function useChannelSocket(
@@ -30,6 +37,7 @@ export function useChannelSocket(
   viewerId: string | undefined,
   handlers: {
     onMessage?: (message: ChannelMessage) => void;
+    onReactionsChanged?: (channelId: string) => void;
     onPresence?: (payload: ChannelPresencePayload) => void;
     onError?: (error: ChannelErrorPayload) => void;
     onReconnect?: () => void;
@@ -125,6 +133,11 @@ export function useChannelSocket(
         if (payload?.channelId === channelIdRef.current &&
             typeof payload?.userId === "string" && typeof payload.member === "boolean") {
           handlersRef.current.onToliMembership?.(payload);
+        }
+      });
+      socket.on("channel:reactions:changed", (payload: { channelId?: string }) => {
+        if (payload?.channelId && payload.channelId === channelIdRef.current) {
+          handlersRef.current.onReactionsChanged?.(payload.channelId);
         }
       });
 
@@ -233,6 +246,18 @@ export function useChannelSocket(
       muted,
       sendMessage: (body: string) =>
         sendChannelMessage(socketRef.current, channelIdRef.current, body),
+      setReaction: async (messageId, emoji, reacted) => {
+        const socket = socketRef.current;
+        const currentChannel = channelIdRef.current;
+        if (!socket?.connected || !currentChannel) return { ok: false, code: "OFFLINE" };
+        try {
+          return await socket.timeout(8_000).emitWithAck("channel:reaction:set", {
+            channelId: currentChannel, messageId, emoji, reacted,
+          });
+        } catch {
+          return { ok: false, code: "REACTION_FAILED" };
+        }
+      },
     }),
     [status, channelMeta.online, channelMeta.error, banned, muted],
   );

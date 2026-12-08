@@ -106,6 +106,79 @@
   background: var(--chat-own);
 }
 
+.channel-message-content,
+.channel-message-text {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.channel-message-content[data-own],
+.channel-message-content[data-own] .channel-message-text {
+  align-items: flex-end;
+}
+
+.channel-message-actions {
+  display: flex;
+  flex: none;
+  gap: 0.125rem;
+  margin-top: 0.25rem;
+  padding: 0.125rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.channel-message-action {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.channel-message-action[aria-disabled="true"] { opacity: 0.5; }
+
+@media (hover: hover) and (pointer: fine) {
+  .channel-message-content {
+    --message-action-gap: 0.375rem;
+    flex-direction: row;
+    gap: var(--message-action-gap);
+  }
+  .channel-message-content[data-own] { flex-direction: row-reverse; align-items: flex-start; }
+
+  .channel-message-actions {
+    position: relative;
+    margin-top: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .channel-message-content:has(.channel-message-bubble:hover) .channel-message-actions,
+  .channel-message-actions:is(:hover, :focus-within) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Keep the buttons reachable across the gap after the bubble reveals them. */
+  .channel-message-actions::before {
+    position: absolute;
+    inset-block: -1px;
+    inset-inline-end: 100%;
+    width: calc(var(--message-action-gap) + 1px);
+    content: "";
+  }
+
+  .channel-message-content[data-own] .channel-message-actions::before {
+    inset-inline: 100% auto;
+  }
+
+  .channel-message-action { width: 1.875rem; height: 1.875rem; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .channel-message-enter {
     --message-enter-x: -8px;

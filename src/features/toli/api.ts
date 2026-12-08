@@ -10,6 +10,4 @@ export {
   useMyToliChannelMessages,
   useMyToliChannelMessagesQuery,
   useLazyMyToliChannelMessagesQuery,
-  useMyToliMembersInfiniteQuery,
-  useMyToliMembers,
 } from "@/rtk/toli/toli-api";

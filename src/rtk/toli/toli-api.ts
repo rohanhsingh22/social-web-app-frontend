@@ -2,32 +2,20 @@ import { skipToken } from "@reduxjs/toolkit/query";
 import { baseApi } from "@/rtk/base-api";
 import {
   normalizeChannel,
-  normalizeChannelHomeStatus,
   normalizeChannelMessagePage,
   normalizeProfile,
   normalizeToli,
   normalizeTolis,
-  normalizeUser,
 } from "@/lib/normalizers";
 import type {
   Channel,
-  ChannelHomeStatus,
   ChannelMessagePage,
   Profile,
   Toli,
-  UserSummary,
 } from "@/types/domain";
 
 export type SelectToliInput = {
   toliId: string | null;
-};
-
-type ToliMember = UserSummary & ChannelHomeStatus & { isSelf: boolean };
-
-type ToliMemberPage = {
-  members: ToliMember[];
-  nextCursor: string | null;
-  totalCount: number | null;
 };
 
 export type ToliMembersScope = { userId: string; channelId: string };
@@ -113,62 +101,6 @@ export const toliApi = baseApi.injectEndpoints({
         normalizeChannelMessagePage(response),
       providesTags: ["ToliMessages"],
     }),
-    myToliMembers: builder.infiniteQuery<
-      ToliMemberPage,
-      ToliMembersScope,
-      string | null
-    >({
-      query: ({ queryArg, pageParam }) => ({
-        url: "/channels/toli/mine/members",
-        params: {
-          channelId: queryArg.channelId,
-          cursor: pageParam ?? undefined,
-        },
-      }),
-      transformResponse: (
-        response: {
-          data?: {
-            channelId?: unknown;
-            members?: unknown;
-            nextCursor?: unknown;
-            totalCount?: unknown;
-          };
-        },
-        _meta,
-        { queryArg },
-      ) => {
-        const page = response?.data;
-        if (page?.channelId !== queryArg.channelId) {
-          return { members: [], nextCursor: null, totalCount: null };
-        }
-        return {
-          members: Array.isArray(page.members)
-            ? page.members.map((member: unknown) => {
-                const record = member && typeof member === "object" ? member : {};
-                return {
-                  ...normalizeUser(member),
-                  ...normalizeChannelHomeStatus(member),
-                  isSelf: "isSelf" in record && record.isSelf === true,
-                };
-              })
-            : [],
-          nextCursor:
-            typeof page.nextCursor === "string" ? page.nextCursor : null,
-          totalCount:
-            typeof page.totalCount === "number" &&
-            Number.isSafeInteger(page.totalCount) &&
-            page.totalCount >= 0
-              ? page.totalCount
-              : null,
-        };
-      },
-      infiniteQueryOptions: {
-        initialPageParam: null,
-        getNextPageParam: (page) => page.nextCursor ?? undefined,
-      },
-      providesTags: ["ToliChannel"],
-      keepUnusedDataFor: 0,
-    }),
   }),
 });
 
@@ -179,7 +111,6 @@ export const {
   useMyToliChannelQuery,
   useLazyMyToliChannelMessagesQuery,
   useMyToliChannelMessagesQuery,
-  useMyToliMembersInfiniteQuery,
 } = toliApi;
 
 export function useTolis() {
@@ -188,13 +119,6 @@ export function useTolis() {
 
 export function useMyToliChannel(enabled: boolean) {
   return useMyToliChannelQuery(enabled ? undefined : skipToken);
-}
-
-export function useMyToliMembers(scope: ToliMembersScope | null) {
-  return useMyToliMembersInfiniteQuery(scope ?? skipToken, {
-    pollingInterval: 15_000,
-    refetchOnMountOrArgChange: true,
-  });
 }
 
 export function useMyToliChannelMessages(

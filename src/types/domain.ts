@@ -51,6 +51,14 @@ export type ChannelMessage = {
   status: "active" | "deleted" | "hidden" | "flagged";
 };
 
+export type ChannelReactionEmoji = import("@/lib/chat-emotes").ChatEmoteId | "thumbs_up" | "heart" | "laugh" | "wow" | "sad" | "fire";
+
+export type ChannelReaction = {
+  emoji: ChannelReactionEmoji;
+  count: number;
+  reacted: boolean;
+};
+
 export type ChannelHomeStatus = {
   online: boolean | null;
   homeMemberCount: number | null;

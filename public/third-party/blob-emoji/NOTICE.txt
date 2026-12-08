@@ -1,0 +1,48 @@
+Blob Emoji artwork in HiRotoli
+
+Copyright 2015-2017 Google Inc. & Arjen Nienhuis
+Copyright 2017 - 2020 Blob Emoji (https://blobs.gg)
+
+Licensed under the Apache License, Version 2.0. A copy of the license,
+including the authors' notices from the archive, accompanies the artwork
+in LICENSE.txt.
+
+Upstream licensing: https://blobs.gg/join-us
+Source archive: https://github.com/Raymo111/emoji/tree/ec4fa3b7d74dfd299570cb63ab6ce9d74e4b6f01/docs
+HiRotoli curated the following files and renamed them for the app.
+The image files were copied unchanged.
+
+Distributed file       Source file
+blob_laugh.png  blobrofl.png
+blob_dead.png  blobdead.png
+blob_tease.png  blobtonguewink.png
+blob_awkward.png  blobgrimace.png
+blob_mischief.png  blobdevil.png
+blob_popcorn.png  blobpopcorn.png
+blob_aww.png  blobaww.png
+blob_hug.png  blobhug.png
+blob_comfort.png  blobsadpats.png
+blob_cheer.png  blobcheer.png
+blob_thanks.png  blobthanks.png
+blob_proud.png  blobpats.png
+blob_peek.png  blobpeek.png
+blob_wait.png  blobsignwait.png
+blob_think.png  blobthinking.png
+blob_shock.png  blobopenmouth.png
+blob_squint.png  blobowosquint.png
+blob_mind_blown.png  blobmindblown.png
+blob_side_eye.png  blobunamused.png
+blob_facepalm.png  blobfacepalm.png
+blob_no.png  blobno.png
+blob_annoyed.png  blobrollingeyes.png
+blob_angry.png  blobangry.png
+blob_panic.png  blobpanic.png
+blob_hey.png  blobwave.png
+blob_thumbs_up.png  blobthumbsup.png
+blob_got_it.png  blobok.png
+blob_respect.png  blobsalute.png
+blob_brb.png  blobsignbrb.png
+blob_lets_go.png  blobparty.png
+blob_victory.png  blobcool.png
+blob_well_played.png  blobsigngg.png
+blob_relief.png  blobsmilesweat.png

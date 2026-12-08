@@ -5,8 +5,19 @@ import {
   normalizeChannelHomeStatus,
   normalizeChannelMessagePage,
   normalizeChannels,
+  normalizeUser,
 } from "@/lib/normalizers";
-import type { Channel, ChannelHomeStatus, ChannelMessagePage } from "@/types/domain";
+import type { Channel, ChannelHomeStatus, ChannelMessagePage, ChannelReaction, UserSummary } from "@/types/domain";
+
+type ChannelMember = UserSummary & ChannelHomeStatus & { isSelf: boolean };
+
+type ChannelMemberPage = {
+  members: ChannelMember[];
+  nextCursor: string | null;
+  totalCount: number | null;
+};
+
+type ChannelMembersScope = { userId: string; channelId: string; kind: "toli" | "membership" };
 
 export type ChannelMessagesQueryArgs = {
   slug: string;
@@ -90,6 +101,79 @@ export const channelsApi = baseApi.injectEndpoints({
         { type: "ChannelMessages", id: slug },
       ],
     }),
+    channelReactions: builder.query<
+      Record<string, ChannelReaction[]>,
+      { channelId: string; messageIds: string[]; viewerId?: string }
+    >({
+      query: ({ channelId, messageIds }) => ({
+        url: `/channels/${encodeURIComponent(channelId)}/reactions/summary`,
+        method: "POST",
+        body: { messageIds },
+        cache: "no-store",
+      }),
+      transformResponse: (response: { data: Record<string, ChannelReaction[]> }) => response.data,
+      providesTags: (_result, _error, { channelId }) => [{ type: "ChannelReactions", id: channelId }],
+      keepUnusedDataFor: 0,
+    }),
+    channelMembers: builder.infiniteQuery<
+      ChannelMemberPage,
+      ChannelMembersScope,
+      string | null
+    >({
+      query: ({ queryArg, pageParam }) => ({
+        url: queryArg.kind === "toli"
+          ? "/channels/toli/mine/members"
+          : `/channels/membership/${encodeURIComponent(queryArg.channelId)}/members`,
+        params: {
+          channelId: queryArg.channelId,
+          cursor: pageParam ?? undefined,
+        },
+      }),
+      transformResponse: (
+        response: {
+          data?: {
+            channelId?: unknown;
+            members?: unknown;
+            nextCursor?: unknown;
+            totalCount?: unknown;
+          };
+        },
+        _meta,
+        { queryArg },
+      ) => {
+        const page = response?.data;
+        if (page?.channelId !== queryArg.channelId) {
+          return { members: [], nextCursor: null, totalCount: null };
+        }
+        return {
+          members: Array.isArray(page.members)
+            ? page.members.map((member: unknown) => {
+                const record = member && typeof member === "object" ? member : {};
+                return {
+                  ...normalizeUser(member),
+                  ...normalizeChannelHomeStatus(member),
+                  isSelf: "isSelf" in record && record.isSelf === true,
+                };
+              })
+            : [],
+          nextCursor:
+            typeof page.nextCursor === "string" ? page.nextCursor : null,
+          totalCount:
+            typeof page.totalCount === "number" &&
+            Number.isSafeInteger(page.totalCount) &&
+            page.totalCount >= 0
+              ? page.totalCount
+              : null,
+        };
+      },
+      infiniteQueryOptions: {
+        initialPageParam: null,
+        getNextPageParam: (page) => page.nextCursor ?? undefined,
+      },
+      providesTags: (_result, _error, { kind }) =>
+        kind === "toli" ? ["ToliChannel", "ChannelMembers"] : ["ChannelMembers"],
+      keepUnusedDataFor: 0,
+    }),
     channelMessageSenderPresence: builder.query<ChannelHomeStatus, { messageId: string; viewerId: string }>({
       query: ({ messageId }) => ({
         url: `/channels/messages/${encodeURIComponent(messageId)}/sender-presence`,
@@ -105,6 +189,8 @@ export const channelsApi = baseApi.injectEndpoints({
 export const {
   useChannelMessageSenderPresenceQuery,
   useChannelMessagesQuery,
+  useChannelMembersInfiniteQuery,
+  useChannelReactionsQuery,
   useChannelQuery,
   useChannelsQuery,
   useDefaultChannelQuery,
@@ -112,6 +198,13 @@ export const {
   useMyAgeChannelQuery,
   useMyCityChannelQuery,
 } = channelsApi;
+
+export function useChannelMembers(scope: ChannelMembersScope | null) {
+  return useChannelMembersInfiniteQuery(scope ?? skipToken, {
+    pollingInterval: 15_000,
+    refetchOnMountOrArgChange: true,
+  });
+}
 
 export function useMyAgeChannel(userId?: string) {
   return useMyAgeChannelQuery(userId ?? skipToken, { refetchOnMountOrArgChange: true });

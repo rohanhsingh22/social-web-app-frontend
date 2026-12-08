@@ -8,8 +8,9 @@ import {
   type SetStateAction,
 } from "react";
 import { Link } from "react-router-dom";
-import { DoorOpen, Shirt, UsersRound } from "lucide-react";
-import { HomeTextChat } from "@/features/home/home-text-chat";
+import { DoorOpen, Shirt } from "lucide-react";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { HomeTextChat, SoloHomeChatNotice } from "@/features/home/home-text-chat";
 import { HomeConnectionsPanel } from "@/components/home/home-connections-panel";
 import { HomeControls } from "@/components/home/home-controls";
 import { resolveServerTheme } from "@/components/home/HomeThemeResolver";
@@ -204,23 +205,29 @@ export default function HomePage({ active }: { active: boolean }) {
         </div>
 
         <header className="home-lobby-header">
-          <div className="min-w-0">
+          <div className="home-lobby-identity">
             <h1 id="home-title" className="line-clamp-2 [overflow-wrap:anywhere]">{title}</h1>
             {homeReady && (
-              <p>
+              <div className="home-lobby-status">
                 {home ? (
-                  <UsersRound size={15} aria-hidden />
+                  <>
+                    <span className="home-lobby-member-avatars" aria-hidden="true">
+                      {members.slice(0, 3).map((member) => (
+                        <UserAvatar key={member.userId} user={member} size={20} fallback="initial" />
+                      ))}
+                    </span>
+                    <span>{members.length} members</span>
+                  </>
                 ) : (
-                  <span className="home-lobby-dot" aria-hidden />
+                  <><span className="home-lobby-dot" aria-hidden /> Solo lobby</>
                 )}
-                {home ? `Shared home · ${members.length} people` : "Solo lobby"}
-              </p>
+              </div>
             )}
           </div>
           {homeReady && (
-            <Button asChild variant="outline" className="home-lobby-customize">
-              <Link to="/settings?section=character">
-                <Shirt size={17} aria-hidden />
+            <Button asChild variant="plain" size="none" className="home-lobby-customize">
+              <Link to="/settings?section=character" aria-label="Customize character">
+                <Shirt size={16} aria-hidden />
                 Customize
               </Link>
             </Button>
@@ -274,7 +281,9 @@ export default function HomePage({ active }: { active: boolean }) {
           <div className="home-lobby-social sidebar-scrollbar">
             <HomeConnectionsPanel key={userId} userId={userId} hasHome={Boolean(home)} />
           </div>
-          {active && home && <HomeTextChat key={home.id + userId} homeId={home.id} userId={userId} />}
+          {active && (home
+            ? <HomeTextChat key={home.id + userId} homeId={home.id} userId={userId} />
+            : <SoloHomeChatNotice />)}
         </aside>
       )}
     </section>

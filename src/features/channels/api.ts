@@ -2,6 +2,7 @@ export type { ChannelMessagesQueryArgs } from "@/rtk/channels/channels-api";
 export {
   channelsApi,
   useChannel,
+  useChannelMembers,
   useChannelMessages,
   useChannelMessagesQuery,
   useChannelQuery,

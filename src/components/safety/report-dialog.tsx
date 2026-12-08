@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import {
   Dialog,
   DialogContent,
@@ -27,10 +27,12 @@ export function ReportDialog({
   target,
   title,
   onClose,
+  returnFocusRef,
 }: {
   target: ReportTarget | null;
   title: string;
   onClose: () => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const [createReport, createState] = useCreateReportMutation();
   const [reason, setReason] = useState<ReportReason>("spam");
@@ -73,7 +75,13 @@ export function ReportDialog({
         }
       }}
     >
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm" onCloseAutoFocus={(event) => {
+        const trigger = returnFocusRef?.current;
+        if (trigger?.isConnected) {
+          event.preventDefault();
+          trigger.focus({ preventScroll: true });
+        }
+      }}>
         <DialogTitle>{done ? "Report sent" : title}</DialogTitle>
         <DialogDescription>
           {done

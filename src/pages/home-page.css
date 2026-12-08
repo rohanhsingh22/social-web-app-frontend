@@ -2,6 +2,7 @@
   --lobby-ink: #f3f1e8;
   --lobby-amber: #ffd08e;
   --lobby-chrome: #14201e;
+  --lobby-inset: clamp(1rem, 3vw, 2rem);
   display: grid;
   min-height: 100%;
   grid-template-columns: minmax(0, 1fr);
@@ -16,8 +17,6 @@
   min-height: 27rem;
   flex-direction: column;
   align-items: start;
-  justify-content: space-between;
-  gap: 4rem;
   background: linear-gradient(#293e3b 0%, #677971 42%, #b98e65 56%, #344744 57%, #1b2e2c 100%);
 }
 
@@ -26,67 +25,66 @@
 }
 
 .home-lobby-header {
-  position: absolute;
+  position: relative;
   z-index: 10;
-  top: clamp(0.75rem, 2.4vw, 1.5rem);
-  left: clamp(0.75rem, 2.4vw, 1.5rem);
+  isolation: isolate;
   display: flex;
-  width: min(24rem, calc(100% - 1.5rem));
+  width: 100%;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1rem 0.95rem 1.15rem;
-  overflow: hidden;
-  border: 1px solid #f0e4c430;
-  border-radius: 0.9rem;
-  background: linear-gradient(115deg, #182623f2 0%, #182623e8 72%, #35433bdc 100%);
-  box-shadow: 0 1rem 2.5rem #0b141277, inset 0 1px #ffffff0d;
-  backdrop-filter: blur(18px) saturate(1.15);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  gap: clamp(0.625rem, 2vw, 1.5rem);
+  padding: var(--lobby-inset);
   pointer-events: none;
-  animation: home-banner-enter 280ms ease-out both;
 }
 
 .home-lobby-header::before {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: linear-gradient(180deg, #ffe0a2, #ca9564);
+  z-index: -1;
+  inset: 0 0 -1.5rem;
+  background: linear-gradient(180deg, #14201ef0, #14201ebd calc(100% - 2rem), transparent);
   content: "";
 }
 
-.home-lobby-header h1 {
-  max-width: 18rem;
-  font-size: clamp(1rem, 1.35vw, 1.2rem);
-  font-weight: 680;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+.home-lobby-identity {
+  min-width: 0;
 }
 
-.home-lobby-header p {
+.home-lobby-identity h1 {
+  max-width: 24ch;
+  color: var(--lobby-ink);
+  font-size: clamp(1.25rem, 1rem + 1.35vw, 2.125rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-shadow: 0 1px 6px #111c17;
+}
+
+.home-lobby-status {
   display: flex;
+  width: fit-content;
+  min-height: 1.25rem;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.55rem;
-  color: #c5d0c8;
-  font-size: 0.6875rem;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+  color: #e1e9e2;
+  font-size: 0.75rem;
+  font-weight: 550;
   line-height: 1.2;
 }
 
-@keyframes home-banner-enter {
-  from { opacity: 0; transform: translateY(-0.35rem) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+.home-lobby-member-avatars {
+  display: inline-flex;
+  flex: none;
+  padding-inline: 1px;
 }
 
-@media (max-width: 640px) {
-  .home-lobby-header {
-    gap: 0.5rem;
-    padding: 0.8rem 0.7rem 0.75rem 0.95rem;
-  }
+.home-lobby-member-avatars > * {
+  position: relative;
+  box-shadow: 0 0 0 1.5px var(--lobby-chrome);
+}
 
-  .home-lobby-header h1 { max-width: 40vw; }
-
-  .home-lobby-header p { font-size: 0.625rem; }
+.home-lobby-member-avatars > * + * {
+  margin-inline-start: -0.28rem;
 }
 
 .home-lobby-dot {
@@ -98,20 +96,27 @@
 }
 
 .home-lobby-customize {
+  display: inline-flex;
   flex: none;
-  min-height: 2rem;
-  padding-inline: 0.65rem;
-  border: 1px solid #e3e9ce40;
-  border-radius: 0.5rem;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.45rem;
+  padding-inline: 0.75rem;
+  border: 1px solid #f3f1e847;
+  border-radius: 0.7rem;
   color: var(--lobby-ink);
-  background: #ffffff0a;
-  font-size: 0.75rem;
+  background: #1d2e2a;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
   pointer-events: auto;
 }
 
+.home-lobby-customize svg { color: var(--lobby-amber); }
+
 .home-lobby-customize:hover {
-  color: white;
-  background: #314744;
+  border-color: #ffd08e8c;
+  background: #30453c;
 }
 
 .home-lobby-voice {
@@ -128,8 +133,8 @@
 .home-lobby-notice {
   position: relative;
   z-index: 10;
-  width: min(23rem, calc(100% - 1.5rem));
-  margin: clamp(0.75rem, 2.8vw, 2.25rem);
+  width: min(23rem, calc(100% - 2 * var(--lobby-inset)));
+  margin: 0 var(--lobby-inset) var(--lobby-inset);
   padding: clamp(0.875rem, 2vw, 1.35rem);
   border: 1px solid #e8d7ab4d;
   border-radius: 0.75rem;

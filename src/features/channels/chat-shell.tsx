@@ -24,6 +24,7 @@ import { homeErrorMessage } from "@/features/home/home-errors";
 import { getHomeErrorCode } from "@/features/home/use-home-actions";
 import {
   useChannel,
+  useChannelMembers,
   useChannelMessages,
   useChannels,
   useMyAgeChannel,
@@ -33,10 +34,8 @@ import {
 import {
   useMyToliChannel,
   useMyToliChannelMessages,
-  useMyToliMembers,
   useLazyMyToliChannelMessagesQuery,
 } from "@/features/toli/api";
-import { ToliMembersList } from "@/features/toli/toli-members-list";
 import { useChannelSocket } from "@/features/channels/use-channel-socket";
 import { useDispatch } from "react-redux";
 import type { AppDispatch } from "@/store/store";
@@ -44,10 +43,10 @@ import { baseApi } from "@/rtk/base-api";
 import { ChannelMuteButton } from "@/features/settings/communication-settings";
 import { ChannelGlyph } from "@/features/channels/channel-glyph";
 import { channelColor } from "@/lib/channel-colors";
-import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
+import { CHAT_MESSAGE_MAX_LENGTH, chatMessageLength } from "@/lib/chat-message";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { ChatComposerInput } from "@/components/chat/chat-composer-input";
 import {
   Sheet,
   SheetContent,
@@ -59,6 +58,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { ChannelHomeStatus, ChannelMessage } from "@/types/domain";
 
 import { ChannelMessageRow } from "./channel-message-row";
+import { ChannelMembersList } from "./channel-members-list";
+import { ChannelReactionList } from "./channel-reaction-batch";
 import "./chat-shell.css";
 
 const CHAT_COLUMN = "mx-auto w-full max-w-[52rem]";
@@ -73,6 +74,7 @@ const dayFormat = new Intl.DateTimeFormat(undefined, {
 export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const [message, setMessage] = useState("");
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const reportTrigger = useRef<HTMLButtonElement>(null);
   const [inviteToHome, { isLoading: inviting }] = useInviteToHomeMutation();
   const [requestHomeJoin, { isLoading: requestingJoin }] = useRequestHomeJoinMutation();
   const invitePending = inviting || requestingJoin;
@@ -189,42 +191,49 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     Boolean(myToliChannelQuery.data) &&
     myToliChannelQuery.data?.slug !== initialSlug;
   const myToliId = myToli?.id ?? authQuery.data?.profile?.toliId;
-  const memberChannel =
+  const toliMemberChannel =
     isToliRoute &&
     activeChannel?.slug === initialSlug &&
     activeChannel?.toli &&
     activeChannel.toli.id === myToliId
       ? activeChannel
       : null;
-  const membersScope =
-    viewerId && memberChannel
-      ? { userId: viewerId, channelId: memberChannel.id }
+  const toliScope =
+    viewerId && toliMemberChannel
+      ? { userId: viewerId, channelId: toliMemberChannel.id }
       : null;
   const socketChannelId = isToliRoute
-    ? membersScope?.channelId
+    ? toliScope?.channelId
     : activeChannel?.id;
-  const membersQuery = useMyToliMembers(membersScope);
+  const rosterChannel = isMembershipRoute ? activeChannel : toliMemberChannel;
+  const rosterKind = isToliRoute ? "toli" : "membership";
+  const rosterScope = viewerId && rosterChannel
+    ? { userId: viewerId, channelId: rosterChannel.id, kind: rosterKind } as const
+    : null;
+  const membersQuery = useChannelMembers(rosterScope);
   const totalMembers = membersQuery.isSuccess
     ? membersQuery.currentData?.pages.at(-1)?.totalCount
     : null;
-  const membersTitle = `${memberChannel?.toli?.name ?? "Toli"} members`;
+  const membersTitle = isAgeRoute ? "Age group members" : `${activeChannel?.toli?.name ?? activeChannel?.name ?? "Channel"} members`;
   const membersHeading =
     totalMembers == null
       ? membersTitle
       : `${membersTitle} (${totalMembers.toLocaleString()})`;
-  const roster = membersScope && (
-    <ToliMembersList
+  const roster = rosterScope && (
+    <ChannelMembersList
+      label={membersTitle}
+      showCityPrivacy={isCityRoute}
       query={membersQuery}
-      onHomeAction={(action, publicUserId) => void sendHomeOffer(action, publicUserId, membersScope.channelId)}
+      onHomeAction={(action, publicUserId) => void sendHomeOffer(action, publicUserId, rosterScope.channelId)}
       invitePending={invitePending}
       feedback={
-        inviteFeedback?.fromRoster && inviteFeedback.channelId === membersScope.channelId
+        inviteFeedback?.fromRoster && inviteFeedback.channelId === rosterScope.channelId
           ? inviteFeedback
           : null
       }
     />
   );
-  const myToliMessagesQuery = useMyToliChannelMessages(null, membersScope);
+  const myToliMessagesQuery = useMyToliChannelMessages(null, toliScope);
 
   const publicMessagesQuery = useChannelMessages(
     isToliRoute || authQuery.isLoading ? undefined : publicActiveChannel?.slug,
@@ -292,8 +301,8 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   const loadingOlder =
     loadOlderResult.isFetching || loadToliOlderResult.isFetching;
 
-  const isValidMessage =
-    message.trim().length > 0 && message.length <= CHAT_MESSAGE_MAX_LENGTH;
+  const messageLength = chatMessageLength(message);
+  const isValidMessage = message.trim().length > 0 && messageLength <= CHAT_MESSAGE_MAX_LENGTH;
   const hasApiError = isToliRoute
     ? myToliChannelQuery.isError || myToliMessagesQuery.isError
     : channelsQuery.isError ||
@@ -398,10 +407,14 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     banned,
     muted,
     sendMessage,
+    setReaction,
   } = useChannelSocket(
     authQuery.isLoading ? undefined : socketChannelId,
     viewerId,
     {
+      onReactionsChanged: (channelId) => {
+        dispatch(baseApi.util.invalidateTags([{ type: "ChannelReactions", id: channelId }]));
+      },
       onMessage: (incoming) => {
         if (initialMessages.some((item) => item.id === incoming.id)) return;
         const unread = !isPinnedToBottomRef.current && incoming.sender.id !== viewerId;
@@ -421,7 +434,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
         );
       },
       onToliMembership: ({ channelId, userId, member }) => {
-        if (membersScope?.channelId !== channelId) return;
+        if (toliScope?.channelId !== channelId) return;
         setMessageState((current) => {
           if (current.channelId !== channelId) return current;
           const formerToliSenders = new Set(current.formerToliSenders);
@@ -432,13 +445,16 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
         dispatch(baseApi.util.invalidateTags(["ToliChannel", "ToliMessages"]));
       },
       onReconnect: () => {
-        if (!membersScope) {
+        if (activeChannel) {
+          dispatch(baseApi.util.invalidateTags([{ type: "ChannelReactions", id: activeChannel.id }]));
+        }
+        if (!toliScope) {
           if (!publicMessagesQuery.isUninitialized) {
             void publicMessagesQuery.refetch();
           }
           return;
         }
-        const { channelId } = membersScope;
+        const { channelId } = toliScope;
         const previousDepartures = messageState.formerToliSenders;
         setMessageState((current) =>
           current.channelId === channelId
@@ -507,12 +523,12 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
   }
 
   async function handleLoadOlder() {
-    if (!activeChannel || !nextCursor || (isToliRoute && !membersScope)) {
+    if (!activeChannel || !nextCursor || (isToliRoute && !toliScope)) {
       return;
     }
 
-    const result = membersScope
-      ? await loadToliOlder({ ...membersScope, cursor: nextCursor }).unwrap()
+    const result = toliScope
+      ? await loadToliOlder({ ...toliScope, cursor: nextCursor }).unwrap()
       : await loadOlder({
           slug: activeChannel.slug,
           cursor: nextCursor,
@@ -560,11 +576,11 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       <div
         className={cn(
           "channel-chat-workspace chat-background grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-clip",
-          membersScope && "xl:grid-cols-[17.5rem_minmax(0,1fr)]",
-          !isToliRoute && "xl:grid-cols-[minmax(0,1fr)_16rem]",
+          rosterScope && "xl:grid-cols-[17.5rem_minmax(0,1fr)]",
+          !isToliRoute && !isMembershipRoute && "xl:grid-cols-[minmax(0,1fr)_16rem]",
         )}
       >
-        {membersScope && (
+        {rosterScope && (
           <aside
             aria-labelledby="channel-members-heading"
             className="channel-chat-roster hidden min-h-0 flex-col overflow-clip border-r xl:flex"
@@ -628,16 +644,16 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                   className="hidden sm:inline-flex"
                 />
               ) : null}
-              {membersScope && (
-                <Sheet key={membersScope.channelId}>
+              {rosterScope && (
+                <Sheet key={rosterScope.channelId}>
                   <SheetTrigger asChild>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
                       className="xl:hidden"
-                      aria-label="Toli members"
-                      title="Toli members"
+                      aria-label={membersTitle}
+                      title={membersTitle}
                     >
                       <Users className="size-5" aria-hidden />
                     </Button>
@@ -773,61 +789,73 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                 />
               ) : null}
 
-              {visibleMessages.map((item, index) => {
-                const previous = visibleMessages[index - 1];
-                const date = new Date(item.createdAt);
-                const previousDate = previous
-                  ? new Date(previous.createdAt)
-                  : null;
-                const showDay =
-                  Number.isFinite(date.getTime()) &&
-                  date.toDateString() !== previousDate?.toDateString();
-                const continuation = Boolean(
-                  previous &&
-                  previousDate &&
-                  !showDay &&
-                  previous.sender.id === item.sender.id &&
-                  Math.abs(date.getTime() - previousDate.getTime()) <=
-                    GROUP_WINDOW_MS,
-                );
-                const own = viewerId === item.sender.id;
-                const inviteeId = item.sender.publicUserId;
+              {activeChannel && (
+                <ChannelReactionList
+                  channelId={activeChannel.id}
+                  viewerId={viewerId}
+                  messages={visibleMessages}
+                  setReaction={isLoggedIn && !banned && !muted ? setReaction : undefined}
+                  renderMessage={(item, index, reactions, updateReaction) => {
+                    const previous = visibleMessages[index - 1];
+                    const date = new Date(item.createdAt);
+                    const previousDate = previous
+                      ? new Date(previous.createdAt)
+                      : null;
+                    const showDay =
+                      Number.isFinite(date.getTime()) &&
+                      date.toDateString() !== previousDate?.toDateString();
+                    const continuation = Boolean(
+                      previous &&
+                      previousDate &&
+                      !showDay &&
+                      previous.sender.id === item.sender.id &&
+                      Math.abs(date.getTime() - previousDate.getTime()) <=
+                        GROUP_WINDOW_MS,
+                    );
+                    const own = viewerId === item.sender.id;
+                    const inviteeId = item.sender.publicUserId;
 
-                return (
-                  <Fragment key={item.id}>
-                    {showDay && (
-                      <div className="channel-chat-date mt-5 flex items-center gap-3 first:mt-0">
-                        <time
-                          className="rounded-full border px-3 py-1 text-xs font-medium text-ink-muted"
-                          dateTime={item.createdAt}
-                        >
-                          {dayFormat.format(date)}
-                        </time>
-                      </div>
-                    )}
-                    <ChannelMessageRow
-                      message={item}
-                      own={own}
-                      continuation={continuation}
-                      animateEntrance={liveMessageIds.has(item.id)}
-                      invitePending={invitePending}
-                      onHomeAction={
-                        isLoggedIn && !own && inviteeId
-                          ? (action) => void sendHomeOffer(action, inviteeId, item.channelId, item.id)
-                          : undefined
-                      }
-                      onReport={
-                        isLoggedIn && !own
-                          ? () =>
-                              setReportTarget({
-                                targetChannelMessageId: item.id,
-                              })
-                          : undefined
-                      }
-                    />
-                  </Fragment>
-                );
-              })}
+                    return (
+                      <Fragment key={item.id}>
+                        {showDay && (
+                          <div className="channel-chat-date mt-5 flex items-center gap-3 first:mt-0">
+                            <time
+                              className="rounded-full border px-3 py-1 text-xs font-medium text-ink-muted"
+                              dateTime={item.createdAt}
+                            >
+                              {dayFormat.format(date)}
+                            </time>
+                          </div>
+                        )}
+                        <ChannelMessageRow
+                          message={item}
+                          reactions={reactions}
+                          setReaction={updateReaction}
+                          own={own}
+                          continuation={continuation}
+                          animateEntrance={liveMessageIds.has(item.id)}
+                          invitePending={invitePending}
+                          onHomeAction={
+                            isLoggedIn && !own && inviteeId
+                              ? (action) => void sendHomeOffer(action, inviteeId, item.channelId, item.id)
+                              : undefined
+                          }
+                          onReport={
+                            isLoggedIn && !own
+                              ? (trigger) => {
+                                  reportTrigger.current = trigger;
+                                  setReportTarget({
+                                    targetChannelMessageId: item.id,
+                                  });
+                                }
+                              : undefined
+                          }
+                        />
+                      </Fragment>
+                    );
+                  }}
+                />
+              )}
             </div>
           </div>
 
@@ -865,15 +893,13 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                     retryAfterMs={sendState.retryAfterMs}
                   />
                   <div className="channel-composer flex items-end gap-1.5 rounded-[1.25rem] border p-1.5 sm:gap-3">
-                    <Textarea
+                    <ChatComposerInput
                       variant="plain"
                       aria-label="Message"
                       aria-describedby="channel-message-length"
                       value={message}
-                      onChange={(event) => setMessage(event.target.value)}
-                      maxLength={CHAT_MESSAGE_MAX_LENGTH}
+                      onValueChange={setMessage}
                       disabled={banned || muted || status !== "connected"}
-                      rows={1}
                       placeholder={
                         banned
                           ? "Your account is banned"
@@ -881,18 +907,18 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                             ? "Your account is muted"
                             : "Type a message…"
                       }
-                      className="min-h-9 max-h-28 flex-1 resize-none overflow-y-auto rounded-lg outline-none [field-sizing:content]"
+                      className="min-h-9 max-h-28 rounded-lg"
                     />
                     <span
                       id="channel-message-length"
                       className={cn(
                         "self-end pb-3 text-[11px] leading-4 tabular-nums",
-                        message.length === CHAT_MESSAGE_MAX_LENGTH
+                        messageLength >= CHAT_MESSAGE_MAX_LENGTH
                           ? "font-semibold text-brand-ink"
                           : "text-ink-subtle",
                       )}
                     >
-                      {message.length}/{CHAT_MESSAGE_MAX_LENGTH}
+                      {messageLength}/{CHAT_MESSAGE_MAX_LENGTH}
                     </span>
                     <Button
                       type="button"
@@ -931,7 +957,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
           </footer>
         </section>
 
-        {!isToliRoute && (
+        {!isToliRoute && !isMembershipRoute && (
           <aside
             aria-label="Channel overview"
             className="channel-chat-roster channel-chat-scroll chat-scrollbar hidden min-h-0 border-l xl:block"
@@ -968,6 +994,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
       </div>
 
       <ReportDialog
+        returnFocusRef={reportTrigger}
         target={reportTarget}
         title="Report this message"
         onClose={() => setReportTarget(null)}

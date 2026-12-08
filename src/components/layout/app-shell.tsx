@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router-dom";
-import { House, Lightbulb, LoaderCircle, LogIn, MessagesSquare, Settings, UsersRound } from "lucide-react";
+import { House, Lightbulb, LoaderCircle, LogIn, MessagesSquare, PanelLeftClose, PanelLeftOpen, Settings, UsersRound } from "lucide-react";
 import logoDark from "@/assets/app-logo/hirotoli-dark.webp";
 import logoLight from "@/assets/app-logo/hirotoli-light.webp";
 import { UserMenu } from "@/components/layout/user-menu";
@@ -122,6 +122,13 @@ export function AppShell() {
     { href: "/settings", label: "Settings" },
     session ? { href: "/profile", label: "My profile" } : { href: "/login", label: "Sign in" },
   ];
+  const sidebarToggleLabel = sidebarExpanded ? "Collapse Live Channels" : "Expand Live Channels";
+  const logo = (
+    <>
+      <img src={logoLight} alt="" className="desktop-logo dark:hidden" />
+      <img src={logoDark} alt="" className="desktop-logo hidden dark:block" />
+    </>
+  );
 
   return (
     <div
@@ -132,11 +139,31 @@ export function AppShell() {
       }}
     >
       <a href="#workspace-content" className="desktop-skip">Skip to content</a>
-      <Link to="/" className="desktop-brand" aria-label="HiRotoli Live Channels">
-        <img src={logoLight} alt="" className="dark:hidden" />
-        <img src={logoDark} alt="" className="hidden dark:block" />
-        <span>HiRotoli</span>
-      </Link>
+      <div className="desktop-brand-bar">
+        {sidebarExpanded && wideSidebar && (
+          <Link to="/" className="desktop-brand" aria-label="HiRotoli Live Channels">
+            {logo}
+            <span>HiRotoli</span>
+          </Link>
+        )}
+        <button
+          ref={sidebarToggleRef}
+          type="button"
+          className="broadcast-toggle"
+          aria-controls="broadcast-rooms"
+          aria-expanded={sidebarExpanded}
+          aria-label={sidebarToggleLabel}
+          title={sidebarToggleLabel}
+          onClick={toggleSidebar}
+        >
+          {sidebarExpanded ? <PanelLeftClose size={16} aria-hidden /> : (
+            <>
+              <span className="broadcast-toggle-logo">{logo}</span>
+              <PanelLeftOpen className="broadcast-toggle-expand" size={16} aria-hidden />
+            </>
+          )}
+        </button>
+      </div>
 
       <header className="desktop-toolbar">
         <WorkspaceSwitcher destinations={destinations} channels={channels} toliChannel={toliChannel} cityChannel={cityChannel} ageChannel={ageChannel} />
@@ -172,8 +199,6 @@ export function AppShell() {
         hasError={channelsQuery.isError}
         onRetry={() => void channelsQuery.refetch()}
         expanded={sidebarExpanded}
-        toggleRef={sidebarToggleRef}
-        onToggle={toggleSidebar}
       />
       {mobileSidebarOpen && (
         <button

@@ -17,10 +17,11 @@ import { useMarkNotificationsReadMutation } from "@/features/notifications/api";
 import { useDmSocket } from "@/features/direct-messages/use-dm-socket";
 import { formatPresence } from "@/lib/format-presence";
 import { type DmErrorPayload } from "@/lib/realtime";
-import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
+import { CHAT_MESSAGE_MAX_LENGTH, chatMessageLength } from "@/lib/chat-message";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { ChatComposerInput } from "@/components/chat/chat-composer-input";
+import { ChatMessageText } from "@/components/chat/chat-emote";
 import type { DirectMessage, DmConversationMember } from "@/types/domain";
 
 export function DmThread({
@@ -147,8 +148,8 @@ export function DmThread({
     }
   }, [liveCount, conversationId, isLoggedIn, markConversationRead]);
 
-  const isValidMessage =
-    message.trim().length > 0 && message.length <= CHAT_MESSAGE_MAX_LENGTH;
+  const messageLength = chatMessageLength(message);
+  const isValidMessage = message.trim().length > 0 && messageLength <= CHAT_MESSAGE_MAX_LENGTH;
 
   function scrollToBottom(behavior: ScrollBehavior = "auto") {
     const container = scrollContainerRef.current;
@@ -460,11 +461,10 @@ export function DmThread({
               </div>
             ) : null}
             <div className="flex items-end gap-2">
-              <Textarea
+              <ChatComposerInput
                 aria-label="Message"
                 value={message}
-                onChange={(event) => setMessage(event.target.value)}
-                maxLength={CHAT_MESSAGE_MAX_LENGTH}
+                onValueChange={setMessage}
                 disabled={
                   !isLoggedIn ||
                   banned ||
@@ -472,7 +472,6 @@ export function DmThread({
                   status !== "connected" ||
                   sendState.status === "sending"
                 }
-                rows={1}
                 placeholder={
                   banned
                     ? "Your account is banned"
@@ -480,9 +479,9 @@ export function DmThread({
                       ? "Your account is muted"
                       : status !== "connected"
                         ? "Connecting..."
-                        : "Type a message (max 1000)"
+                        : "Type a message…"
                 }
-                className="min-h-9 max-h-28 flex-1 resize-none [field-sizing:content] pointer-coarse:min-h-11"
+                className="min-h-9 max-h-28 pointer-coarse:min-h-11"
               />
               <Button
                 type="button"
@@ -502,7 +501,7 @@ export function DmThread({
               </Button>
             </div>
             <p className="mt-1 text-xs text-ink-subtle">
-              {message.length}/{CHAT_MESSAGE_MAX_LENGTH}
+              {messageLength}/{CHAT_MESSAGE_MAX_LENGTH}
             </p>
           </>
         )}
@@ -558,7 +557,7 @@ function DmMessageRow({
             {senderProfile.displayName || senderProfile.username}
           </p>
         ) : null}
-        <p className="break-words whitespace-pre-wrap">{message.body}</p>
+        <p className="break-words whitespace-pre-wrap"><ChatMessageText body={message.body} /></p>
         <time className="block text-xs opacity-60">
           {new Intl.DateTimeFormat("en", {
             hour: "numeric",

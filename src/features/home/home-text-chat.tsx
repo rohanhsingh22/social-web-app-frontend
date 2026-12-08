@@ -2,11 +2,12 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent
 import { ChevronUp, Maximize2, MessageCircle, Minimize2, Minus, Send } from "lucide-react";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { ChatComposerInput } from "@/components/chat/chat-composer-input";
+import { ChatMessageText } from "@/components/chat/chat-emote";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { getHomeErrorCode } from "@/features/home/use-home-actions";
 import { useHomeSidebarPreference } from "@/features/home/use-home-sidebar-preference";
-import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/chat-message";
+import { CHAT_MESSAGE_MAX_LENGTH, chatMessageLength } from "@/lib/chat-message";
 import { cn } from "@/lib/utils";
 import { useHomeChatInfiniteQuery, useSendHomeChatMessageMutation } from "@/rtk/home/home-api";
 
@@ -36,6 +37,18 @@ function sendErrorMessage(error: unknown) {
 
 type ChatProps = { homeId: string; userId: string };
 
+export function SoloHomeChatNotice() {
+  return (
+    <section className="home-sidebar-card shrink-0 px-3 py-2" aria-labelledby="solo-home-chat-title">
+      <h2 id="solo-home-chat-title" className="flex items-center gap-2.5 text-sm font-semibold">
+        <HomeChatIcon />
+        Home chat
+      </h2>
+      <p className="mt-2 text-sm text-ink-muted">Invite a connection or join a shared Home to start chatting.</p>
+    </section>
+  );
+}
+
 export function HomeTextChat(props: ChatProps) {
   const desktop = useSyncExternalStore(subscribeToDesktop, desktopChatMatches, () => false);
   const [open, setOpen] = useHomeSidebarPreference(props.userId, "mobileChatOpen");
@@ -50,7 +63,7 @@ export function HomeTextChat(props: ChatProps) {
 
   async function sendDraft() {
     const body = draft.trim();
-    if (inFlight.current || !body) return;
+    if (inFlight.current || !body || chatMessageLength(draft) > CHAT_MESSAGE_MAX_LENGTH) return;
     inFlight.current = true;
     setError("");
     try {
@@ -231,23 +244,20 @@ function HomeChatThread({ homeId, userId, draft, setDraft, sending, sendError, s
               <span className="min-w-0 flex-1 truncate text-xs font-semibold">{message.sender.id === userId ? "You" : message.sender.displayName}</span>
               <time className="shrink-0 text-[11px] text-ink-muted" dateTime={message.createdAt}>{timeFormat.format(new Date(message.createdAt))}</time>
             </div>
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.body}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm"><ChatMessageText body={message.body} /></p>
           </div>
         ))}
       </div>
       <form onSubmit={(event) => void submit(event)} className="shrink-0 border-t border-line px-3 pt-2.5 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))]">
         {sendError && <p role="alert" className="mb-2 text-xs text-danger-ink">{sendError}</p>}
+        {chatMessageLength(draft) > CHAT_MESSAGE_MAX_LENGTH && (
+          <p role="status" className="mb-2 text-xs text-danger-ink">Messages can be up to {CHAT_MESSAGE_MAX_LENGTH} characters.</p>
+        )}
         <div className="flex items-end gap-2">
-          <Textarea aria-label="Message your Home" placeholder="Message your Home" rows={2} maxLength={CHAT_MESSAGE_MAX_LENGTH}
-            value={draft} onChange={(event) => setDraft(event.target.value)} disabled={sending}
-            className="min-h-11 flex-1 resize-none rounded-xl bg-surface-muted"
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
-              }
-            }} />
-          <Button type="submit" size="icon" className="size-11 rounded-xl" disabled={!draft.trim() || sending} aria-label="Send message">
+          <ChatComposerInput aria-label="Message your Home" placeholder="Message your Home" sendOnEnter
+            value={draft} onValueChange={setDraft} disabled={sending}
+            className="min-h-14 max-h-28 rounded-xl bg-surface-muted" />
+          <Button type="submit" size="icon" className="size-11 rounded-xl" disabled={!draft.trim() || sending || chatMessageLength(draft) > CHAT_MESSAGE_MAX_LENGTH} aria-label="Send message">
             <Send className="size-4" aria-hidden />
           </Button>
         </div>

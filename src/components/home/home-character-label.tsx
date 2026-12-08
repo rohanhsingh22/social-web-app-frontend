@@ -5,7 +5,7 @@ import { UserAvatar } from "@/components/common/user-avatar";
 import type { HomeMember } from "@/types/domain";
 import { cn } from "@/lib/utils";
 import { HomeIdentityActions } from "./home-identity-card";
-import { homePanelClass, homePanelDisclosureClass, homePanelHeaderClass } from "./home-panel-styles";
+import { homePanelClass, homePanelHeaderClass } from "./home-panel-styles";
 
 export function HomeCharacterLabel({
   member,
@@ -74,60 +74,55 @@ export function HomeCharacterLabel({
         collapse();
       }}
     >
-      <Button
-        variant="plain"
-        size="none"
-        ref={triggerRef}
-        type="button"
-        onClick={() => onToggle(member.userId)}
-        aria-expanded={expanded}
-        aria-controls={detailsId}
-        aria-label={label}
-        title={label}
-        className={cn(
-          homePanelHeaderClass,
-          homePanelDisclosureClass,
-          "gap-2.5 px-2.5 tracking-normal hover:brightness-110",
-          isSpeaking && "text-[#ffcf98]",
-        )}
-      >
-        <span aria-hidden className="shrink-0">
-          <UserAvatar user={member} size={28} fallback="icon" />
-        </span>
-        <span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
-          <span className="flex min-w-0 items-center gap-1">
-            {owner && (
-              <Crown className="size-3 shrink-0 text-[#ffd09b]" aria-hidden />
-            )}
-            <span className="truncate">{member.displayName}</span>
-            {voiceStatus && (
-              <span
-                title={voiceStatus}
-                className={cn(
-                  "shrink-0",
-                  isSpeaking ? "text-[#b5e2ba]" : "text-[#ffd09b]",
-                  microphoneEnabled === false && "text-[#ffb0a0]",
-                )}
-              >
-                <VoiceIcon className="size-3.5" aria-hidden />
+      <div className={cn(homePanelHeaderClass, "flex min-h-11 items-stretch", isSpeaking && "text-[#ffcf98]")}>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 pl-2 text-[13px] font-semibold" title={label}>
+          <span aria-hidden className="shrink-0">
+            <UserAvatar user={member} size={28} fallback="icon" />
+          </span>
+          <span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
+            <span className="flex min-w-0 items-center gap-1">
+              {owner && (
+                <Crown className="size-3 shrink-0 text-[#ffd09b]" aria-hidden />
+              )}
+              <span className="truncate">{member.displayName}</span>
+              {voiceStatus && (
+                <span
+                  title={voiceStatus}
+                  className={cn(
+                    "shrink-0",
+                    isSpeaking ? "text-[#b5e2ba]" : "text-[#ffd09b]",
+                    microphoneEnabled === false && "text-[#ffb0a0]",
+                  )}
+                >
+                  <VoiceIcon className="size-3.5" aria-hidden />
+                </span>
+              )}
+            </span>
+            {offline && (
+              <span className="flex items-center gap-1 text-[11px] font-medium tracking-normal text-[#ded3cc]">
+                <CircleMinus className="size-3 shrink-0" aria-hidden />
+                Offline
               </span>
             )}
           </span>
-          {offline && (
-            <span className="flex items-center gap-1 text-[11px] font-medium tracking-normal text-[#ded3cc]">
-              <CircleMinus className="size-3 shrink-0" aria-hidden />
-              Offline
-            </span>
-          )}
-        </span>
-        <ChevronDown
-          className={cn(
-            "ml-auto size-3.5 shrink-0 text-[#ffd09b] motion-safe:transition-transform",
-            expanded && "rotate-180",
-          )}
-          aria-hidden
-        />
-      </Button>
+        </div>
+        <Button
+          variant="plain"
+          size="none"
+          ref={triggerRef}
+          type="button"
+          onClick={() => onToggle(member.userId)}
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          aria-label={`Actions for ${member.displayName}`}
+          className="grid min-w-8 shrink-0 place-items-center text-[#ffd09b] hover:bg-white/5 focus-visible:-outline-offset-2 focus-visible:outline-[#ffc37a] pointer-coarse:min-w-11"
+        >
+          <ChevronDown
+            className={cn("size-3.5 motion-safe:transition-transform", expanded && "rotate-180")}
+            aria-hidden
+          />
+        </Button>
+      </div>
       <div
         id={detailsId}
         ref={detailsRef}

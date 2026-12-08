@@ -54,6 +54,8 @@ export const baseApi = createApi({
     "Channels",
     "Channel",
     "ChannelMessages",
+    "ChannelMembers",
+    "ChannelReactions",
     "Profile",
     "Settings",
     "UserSearch",

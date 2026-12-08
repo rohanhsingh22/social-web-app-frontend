@@ -3,15 +3,19 @@ import { PersonRow } from "@/components/common/person-row";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ChannelHomeStatus } from "@/types/domain";
-import type { useMyToliMembers } from "./api";
+import type { useChannelMembers } from "./api";
 
-export function ToliMembersList({
+export function ChannelMembersList({
+  label,
+  showCityPrivacy,
   query,
   onHomeAction,
   invitePending,
   feedback,
 }: {
-  query: ReturnType<typeof useMyToliMembers>;
+  label: string;
+  showCityPrivacy: boolean;
+  query: ReturnType<typeof useChannelMembers>;
   onHomeAction: (action: NonNullable<ChannelHomeStatus["homeAction"]>, publicUserId: string) => void;
   invitePending: boolean;
   feedback: { message: string; error: boolean } | null;
@@ -30,7 +34,7 @@ export function ToliMembersList({
   if (query.isLoading) {
     return (
       <div role="status" className="grid gap-3 p-3">
-        <span className="sr-only">Loading Toli members…</span>
+        <span className="sr-only">Loading members…</span>
         {[0, 1, 2].map((index) => (
           <div key={index} className="flex items-center gap-3">
             <Skeleton className="size-9 rounded-full" />
@@ -76,7 +80,8 @@ export function ToliMembersList({
           {feedback.message}
         </p>
       )}
-      <ul aria-label="Toli members" className="space-y-0.5">
+      {showCityPrivacy && <p className="px-2.5 py-2 text-xs text-ink-muted">Other members appear here if they share their city on their profile.</p>}
+      <ul aria-label={label} className="space-y-0.5">
         {members.map((member) => {
           const action = member.isSelf || query.isError ? null : member.homeAction;
           const actionLabel = action === "join" ? "Ask to join Home" : "Invite to Home";
