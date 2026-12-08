@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Smile } from "lucide-react";
 import { baseKeymap } from "prosemirror-commands";
 import { closeHistory, history, redo, undo } from "prosemirror-history";
@@ -41,10 +41,11 @@ type ComposerProps = {
   variant?: "outline" | "plain";
   className?: string;
   sendOnEnter?: boolean;
+  actions?: ReactNode;
 };
 
 export function ChatComposerInput(props: ComposerProps) {
-  const { value, disabled, className, variant = "outline" } = props;
+  const { value, disabled, className, actions, variant = "outline" } = props;
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>(null);
   const pickedEmote = useRef<ChatEmote | null>(null);
@@ -112,34 +113,55 @@ export function ChatComposerInput(props: ComposerProps) {
         "relative block min-h-9 min-w-0 w-full overflow-y-auto whitespace-pre-wrap break-words px-2.5 py-2 text-base leading-5 text-ink outline-none sm:text-sm",
         "before:pointer-events-none before:absolute before:inset-x-2.5 before:text-ink-subtle before:content-[attr(data-placeholder)] aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
         variant === "outline" && "rounded-lg border border-line-strong bg-surface focus-visible:border-[var(--ring)]",
+        actions && "min-h-11 max-h-28 px-4 pt-3 pb-2 before:inset-x-4",
         className,
       ),
     } });
   });
 
-  return (
-    <>
-      <ChatEmotePicker
-        trigger={(
-          <Button type="button" size="icon" variant="ghost" className="size-9 shrink-0 pointer-coarse:size-10"
-            aria-label="Insert emote" title="Insert emote" disabled={disabled}>
-            <Smile className="size-4" aria-hidden />
-          </Button>
-        )}
-        onPick={(emote) => { pickedEmote.current = emote; }}
-        onCloseAutoFocus={(event) => {
-          const emote = pickedEmote.current;
-          pickedEmote.current = null;
-          const view = editor.current;
-          if (!view || !view.editable || !emote) return;
+  const emotePicker = (
+    <ChatEmotePicker
+      trigger={(
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className={cn("shrink-0", actions && "-ms-2.5 pointer-coarse:-ms-3.5")}
+          aria-label="Insert emote"
+          title="Insert emote"
+          disabled={disabled}
+        >
+          <Smile className="size-4" aria-hidden />
+        </Button>
+      )}
+      onPick={(emote) => { pickedEmote.current = emote; }}
+      onCloseAutoFocus={(event) => {
+        const emote = pickedEmote.current;
+        pickedEmote.current = null;
+        const view = editor.current;
+        if (!view || !view.editable || !emote) return;
 
-          event.preventDefault();
-          const transaction = view.state.tr.replaceSelectionWith(chatDraftSchema.nodes.emote.create({ id: emote.id }));
-          view.dispatch(closeHistory(transaction).scrollIntoView());
-          view.focus();
-        }}
-      />
-      <div ref={host} className="min-w-0 flex-1" />
+        event.preventDefault();
+        const transaction = view.state.tr.replaceSelectionWith(chatDraftSchema.nodes.emote.create({ id: emote.id }));
+        view.dispatch(closeHistory(transaction).scrollIntoView());
+        view.focus();
+      }}
+    />
+  );
+  const field = <div ref={host} className="min-w-0 flex-1" />;
+
+  return actions ? (
+    <>
+      {field}
+      <div className="flex items-center justify-between gap-2 px-4 pb-2">
+        {emotePicker}
+        <div className="flex items-center gap-2">{actions}</div>
+      </div>
+    </>
+  ) : (
+    <>
+      {emotePicker}
+      {field}
     </>
   );
 }

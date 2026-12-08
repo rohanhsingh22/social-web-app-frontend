@@ -585,7 +585,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
             aria-labelledby="channel-members-heading"
             className="channel-chat-roster hidden min-h-0 flex-col overflow-clip border-r xl:flex"
           >
-            <div className="channel-chat-header flex h-[4.5rem] shrink-0 items-center gap-2.5 border-b px-4">
+            <div className="channel-chat-header flex shrink-0 items-center gap-2.5 border-b px-4">
               <Users className="size-4 text-ink-subtle" aria-hidden />
               <h2 id="channel-members-heading" className="text-sm font-bold text-ink">{membersHeading}</h2>
             </div>
@@ -603,27 +603,27 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
           <header
             className={cn(
               CHAT_GUTTER,
-              "channel-chat-header relative z-10 h-16 border-b sm:h-[4.5rem]",
+              "channel-chat-header relative z-10 border-b",
             )}
           >
-            <div className={cn(CHAT_COLUMN, "flex h-full items-center gap-3")}>
+            <div className={cn(CHAT_COLUMN, "flex h-full items-center gap-2 sm:gap-2.5")}>
               {activeChannel ? (
                 <span
                   className={cn(
-                    "grid h-10 w-10 shrink-0 place-items-center rounded-2xl",
+                    "grid size-9 shrink-0 place-items-center rounded-xl",
                     channelColor(activeChannel.type).bg,
                     channelColor(activeChannel.type).text,
                   )}
                 >
-                  <ChannelGlyph channel={activeChannel} className="size-5" />
+                  <ChannelGlyph channel={activeChannel} className="size-[1.125rem]" />
                 </span>
               ) : (
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-muted text-ink-muted">
-                  <ChannelGlyph className="size-5" />
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-muted text-ink-muted">
+                  <ChannelGlyph className="size-[1.125rem]" />
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <h1 className="truncate text-base font-semibold tracking-tight text-ink sm:text-lg">
+                <h1 className="truncate text-base leading-5 font-semibold tracking-tight text-ink">
                   {activeChannel?.name ?? "Live Channels"}
                 </h1>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-muted">
@@ -862,7 +862,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
           <footer
             className={cn(
               CHAT_GUTTER,
-              "channel-chat-footer relative border-t py-2.5 sm:py-3",
+              "relative pt-1.5 pb-2.5 sm:pb-3",
             )}
           >
             <span role="status" className="sr-only">{unreadCount > 0 ? unreadLabel : ""}</span>
@@ -892,7 +892,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                     connectionErrorCode={socketError?.code}
                     retryAfterMs={sendState.retryAfterMs}
                   />
-                  <div className="channel-composer flex items-end gap-1.5 rounded-[1.25rem] border p-1.5 sm:gap-3">
+                  <div className="channel-composer rounded-xl border">
                     <ChatComposerInput
                       variant="plain"
                       aria-label="Message"
@@ -907,46 +907,48 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
                             ? "Your account is muted"
                             : "Type a message…"
                       }
-                      className="min-h-9 max-h-28 rounded-lg"
-                    />
-                    <span
-                      id="channel-message-length"
-                      className={cn(
-                        "self-end pb-3 text-[11px] leading-4 tabular-nums",
-                        messageLength >= CHAT_MESSAGE_MAX_LENGTH
-                          ? "font-semibold text-brand-ink"
-                          : "text-ink-subtle",
+                      actions={(
+                        <>
+                          <span
+                            id="channel-message-length"
+                            className={cn(
+                              "text-[11px] tabular-nums text-ink-muted",
+                              messageLength < CHAT_MESSAGE_MAX_LENGTH - 30 && "sr-only",
+                              messageLength >= CHAT_MESSAGE_MAX_LENGTH && "font-semibold text-brand-ink",
+                            )}
+                          >
+                            {messageLength}/{CHAT_MESSAGE_MAX_LENGTH}
+                          </span>
+                          <Button
+                            type="button"
+                            className="text-xs"
+                            disabled={
+                              banned ||
+                              muted ||
+                              status !== "connected" ||
+                              sendState.status === "sending" ||
+                              !isValidMessage
+                            }
+                            onClick={handleSend}
+                            aria-label="Send message"
+                          >
+                            Send
+                            <SendHorizonal className="size-3.5" aria-hidden />
+                          </Button>
+                        </>
                       )}
-                    >
-                      {messageLength}/{CHAT_MESSAGE_MAX_LENGTH}
-                    </span>
-                    <Button
-                      type="button"
-                      size="icon"
-                      className="size-10 shrink-0 rounded-[0.875rem]"
-                      disabled={
-                        banned ||
-                        muted ||
-                        status !== "connected" ||
-                        sendState.status === "sending" ||
-                        !isValidMessage
-                      }
-                      onClick={handleSend}
-                      aria-label="Send message"
-                    >
-                      <SendHorizonal className="size-[1.125rem]" aria-hidden />
-                    </Button>
+                    />
                   </div>
                 </>
               ) : (
-                <div className="channel-composer flex items-center justify-between gap-3 rounded-[1.25rem] border py-1.5 pr-1.5 pl-3.5">
+                <div className="channel-composer flex items-center justify-between gap-3 rounded-xl border py-1.5 pr-1.5 pl-3">
                   <p className="text-sm font-medium text-ink">
                     Sign in to join the conversation
                   </p>
                   <Button
                     type="button"
                     onClick={() => navigate("/login")}
-                    className="shrink-0 gap-2 rounded-[0.875rem]"
+                    className="shrink-0 gap-2 rounded-lg"
                   >
                     <LogIn className="size-4" aria-hidden />
                     Sign in
@@ -962,7 +964,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
             aria-label="Channel overview"
             className="channel-chat-roster channel-chat-scroll chat-scrollbar hidden min-h-0 border-l xl:block"
           >
-            <div className="channel-chat-header sticky top-0 z-10 flex h-[4.5rem] items-center gap-2.5 border-b px-4">
+            <div className="channel-chat-header sticky top-0 z-10 flex items-center gap-2.5 border-b px-4">
               <AudioLines className="size-4 text-brand-ink" aria-hidden />
               <h2 className="text-sm font-bold text-ink">Channel overview</h2>
             </div>

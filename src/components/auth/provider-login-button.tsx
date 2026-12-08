@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Facebook, Globe, Linkedin, LoaderCircle } from "lucide-react";
 import { config } from "@/lib/config";
+import { getBrowserSlot, rememberOAuthIntent } from "@/lib/browser-account";
 import type { AuthProviderInfo } from "@/rtk/auth/auth-api";
 
 const providerIcons: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -24,7 +25,10 @@ export function ProviderLoginButton({
 
   function startLogin() {
     onContinue(provider.id);
-    window.location.assign(`${config.apiBaseUrl}/auth/${provider.id}`);
+    const query = new URLSearchParams({ slot: getBrowserSlot() });
+    const clientState = rememberOAuthIntent();
+    if (clientState) query.set("clientState", clientState);
+    window.location.assign(`${config.apiBaseUrl}/auth/${encodeURIComponent(provider.id)}?${query}`);
   }
 
   return (

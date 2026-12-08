@@ -1,4 +1,5 @@
 import { config } from "@/lib/config";
+import { applyBrowserAccountHeaders, pinBrowserAccount, withAccountCookieLock } from "@/lib/browser-account";
 
 let accessToken: string | null = null;
 let tokenExpiresAt = 0;
@@ -7,28 +8,27 @@ let refreshPromise: Promise<RefreshOutcome> | null = null;
 const REFRESH_SKEW_MS = 30_000;
 const FALLBACK_TTL_MS = 14 * 60 * 1000;
 
-function decodeExpiry(token: string): number {
+function readTokenClaims(token: string): { exp?: number; id?: string } {
   try {
     const parts = token.split(".");
     if (parts.length !== 3) {
-      return 0;
+      return {};
     }
 
-    const payload = JSON.parse(
+    return JSON.parse(
       atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")),
-    ) as { exp?: unknown };
-
-    const exp = Number(payload.exp);
-    return Number.isFinite(exp) ? exp * 1000 : 0;
+    ) as { exp?: number; id?: string };
   } catch {
-    return 0;
+    return {};
   }
 }
 
 export function setAccessToken(token: string | null | undefined) {
   if (typeof token === "string" && token.length > 0) {
     accessToken = token;
-    tokenExpiresAt = decodeExpiry(token) || Date.now() + FALLBACK_TTL_MS;
+    const { exp, id } = readTokenClaims(token);
+    tokenExpiresAt = exp ? exp * 1000 : Date.now() + FALLBACK_TTL_MS;
+    if (id) pinBrowserAccount(id);
   } else {
     accessToken = null;
     tokenExpiresAt = 0;
@@ -82,10 +82,12 @@ export type RefreshOutcome =
 
 async function doRefresh(): Promise<RefreshOutcome> {
   try {
+    const headers = new Headers({ Accept: "application/json" });
+    applyBrowserAccountHeaders(headers);
     const response = await fetch(`${config.apiBaseUrl}/auth/refresh`, {
       method: "POST",
       credentials: "include",
-      headers: { Accept: "application/json" },
+      headers,
     });
 
     if (!response.ok) {
@@ -122,7 +124,7 @@ async function doRefresh(): Promise<RefreshOutcome> {
 // promise instead of firing its own request.
 export function refreshSessionOnce(): Promise<RefreshOutcome> {
   if (!refreshPromise) {
-    refreshPromise = doRefresh().finally(() => {
+    refreshPromise = withAccountCookieLock(doRefresh).finally(() => {
       refreshPromise = null;
     });
   }

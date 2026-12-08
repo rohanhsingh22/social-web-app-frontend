@@ -1,10 +1,14 @@
 .desktop-shell {
+  --shell-surface: color-mix(in srgb, var(--background) 95%, var(--brand));
+  --workspace-gap: clamp(0.375rem, 0.8vw, 0.75rem);
+  --workspace-radius: clamp(0.625rem, 1.35vw, 1.25rem);
   --broadcast-width: var(--broadcast-collapsed-width);
   --broadcast-collapsed-width: 2.75rem;
   --broadcast-expanded-width: 12rem;
   --broadcast-row-height: 2.125rem;
   --broadcast-glyph-size: 1.5rem;
-  --toolbar-height: 3.5rem;
+  --toolbar-height: 2.875rem;
+  --toolbar-hit-height: 2.125rem;
   position: relative;
   display: grid;
   grid-template-columns: var(--broadcast-width) minmax(0, 1fr);
@@ -12,7 +16,7 @@
   height: 100dvh;
   padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
   overflow: hidden;
-  background: var(--surface);
+  background: var(--shell-surface);
 }
 
 .desktop-skip {
@@ -41,8 +45,6 @@
   min-width: 0;
   align-items: center;
   justify-content: center;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
 }
 
 .desktop-brand {
@@ -75,7 +77,6 @@
   gap: 0.125rem;
   min-width: 0;
   padding-inline: 0.25rem;
-  border-bottom: 1px solid var(--line);
 }
 
 .desktop-dock,
@@ -117,16 +118,23 @@
   justify-content: center;
   gap: 0.5rem;
   min-width: 2rem;
-  min-height: 2.5rem;
+  min-height: var(--toolbar-hit-height);
   border-radius: 0.5rem;
   color: var(--ink-muted);
   text-decoration: none;
   transition: background-color 160ms ease, color 160ms ease;
 }
 
-.desktop-launcher { cursor: pointer; }
+.desktop-launcher {
+  gap: 0.25rem;
+  cursor: pointer;
+}
+
+@media (pointer: fine) {
+  .desktop-launcher { min-width: 1.875rem; min-height: 1.875rem; }
+}
+
 .desktop-launcher span,
-.desktop-launcher kbd,
 .desktop-tab span { display: none; }
 
 .desktop-launcher:hover,
@@ -164,9 +172,19 @@
   isolation: isolate;
   min-width: 0;
   min-height: 0;
+  margin: var(--workspace-gap);
+  margin-block-start: 0.25rem;
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: var(--workspace-radius);
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgb(10 17 32 / 8%);
+}
+
+.desktop-content:focus-visible {
+  outline: 2px solid var(--brand-ink);
+  outline-offset: -2px;
 }
 
 .desktop-home-workspace {
@@ -207,8 +225,7 @@
   display: flex;
   min-height: 0;
   flex-direction: column;
-  border-right: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--shell-surface);
 }
 
 .broadcast-masthead {
@@ -338,6 +355,7 @@
   .desktop-shell {
     --broadcast-collapsed-width: 3.125rem;
     --broadcast-row-height: 2.75rem;
+    --toolbar-hit-height: 2.75rem;
   }
 
   .desktop-shell[data-sidebar-expanded="false"] .broadcast-rooms {
@@ -346,9 +364,13 @@
   }
 }
 
-@media (max-width: 37.99rem) {
-  .desktop-shell { --toolbar-height: 5.625rem; }
-  .desktop-brand-bar { align-items: flex-start; padding-top: 0.25rem; }
+@media (width < 31rem) {
+  .desktop-shell {
+    --toolbar-height: 5rem;
+    --toolbar-hit-height: 2.5rem;
+  }
+  .desktop-brand-bar { align-items: flex-start; }
+  .desktop-brand-bar .broadcast-toggle { min-height: var(--toolbar-hit-height); }
   .desktop-toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -356,12 +378,13 @@
     column-gap: 0;
     padding-inline: 0.25rem;
   }
-  .desktop-launcher { justify-self: start; padding-inline: 0.65rem; }
-  .desktop-launcher span { display: inline; font-size: 0.8125rem; }
+  .desktop-launcher { justify-self: start; padding-inline: 0.375rem; }
+  .desktop-launcher span { display: inline; font-size: 0.75rem; }
   .desktop-tools { grid-area: 1 / 2; }
   .desktop-dock { grid-area: 2 / 1 / 3 / -1; justify-content: space-between; }
   .desktop-tab { flex: 1; min-width: 2.75rem; }
   .desktop-tool { min-width: 2.75rem; }
+  .desktop-tools > button { height: var(--toolbar-hit-height); min-height: var(--toolbar-hit-height); }
   .broadcast-rooms { scrollbar-width: none; }
   .broadcast-rooms::-webkit-scrollbar { display: none; }
 }
@@ -372,11 +395,10 @@
 
 @media (min-width: 38rem) {
   .desktop-toolbar { gap: 0.45rem; padding-inline: 0.65rem; }
-  .desktop-launcher, .desktop-tab, .desktop-tool { min-width: 2.625rem; }
+  .desktop-tab, .desktop-tool { min-width: 2.625rem; }
 }
 
 @media (min-width: 50rem) {
-  .desktop-shell { --toolbar-height: 3.75rem; }
   .desktop-shell[data-sidebar-expanded="true"] { --broadcast-width: var(--broadcast-expanded-width); }
   [data-sidebar-expanded="true"] .desktop-brand-bar {
     justify-content: space-between;
@@ -440,20 +462,15 @@
 @media (min-width: 77rem) {
   .desktop-toolbar { gap: 0.9rem; }
   .desktop-launcher {
-    gap: 0.625rem;
-    padding-inline: 0.65rem;
+    padding-inline: 0.375rem;
     border: 1px solid var(--line);
-    background: var(--background);
-    font-size: 0.875rem;
+    background: var(--surface);
+    font-size: 0.75rem;
   }
 
   .desktop-launcher span { display: inline; }
-  .desktop-launcher kbd {
-    display: inline;
-    padding: 0.1rem 0.3rem;
-    border: 1px solid var(--line-strong);
-    border-radius: 0.25rem;
-    font-family: inherit;
-    font-size: 0.7rem;
-  }
+}
+
+@media (pointer: coarse) {
+  .desktop-shell :is(.desktop-launcher, .desktop-tab, .desktop-tool) { min-width: 2.75rem; }
 }

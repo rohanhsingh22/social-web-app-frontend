@@ -48,17 +48,16 @@ export function WorkspaceSwitcher({
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <button type="button" className="desktop-launcher" aria-label="Quick switch" title="Quick switch" aria-keyshortcuts="Control+k Meta+k">
-          <Search size={18} aria-hidden />
+        <button type="button" className="desktop-launcher" aria-label="Quick switch" title="Quick switch (Ctrl+K or ⌘K)" aria-keyshortcuts="Control+k Meta+k">
+          <Search size={15} aria-hidden />
           <span>Quick switch</span>
-          <kbd>Ctrl K</kbd>
         </button>
       </DialogTrigger>
-      <DialogContent className="flex max-h-[min(32rem,85dvh)] max-w-lg flex-col gap-3 overflow-hidden rounded-2xl p-4 sm:rounded-2xl">
-        <DialogTitle>Quick switch</DialogTitle>
+      <DialogContent className="flex max-h-[min(28rem,85dvh)] max-w-[26rem] flex-col gap-2 overflow-hidden rounded-xl p-3 sm:rounded-xl [&>button]:top-2 [&>button]:right-2">
+        <DialogTitle className="flex min-h-9 items-center pr-11 text-base">Quick switch</DialogTitle>
         <DialogDescription className="sr-only">Find a workspace or live channel.</DialogDescription>
         <form
-          className="flex items-center gap-3 rounded-xl border border-line bg-background px-3 focus-within:border-brand-ink"
+          className="flex items-center gap-2 rounded-lg border border-line bg-background px-2 focus-within:border-brand-ink"
           onSubmit={(event) => {
             event.preventDefault();
             if (!results[0]) return;
@@ -66,35 +65,37 @@ export function WorkspaceSwitcher({
             changeOpen(false);
           }}
         >
-          <Search size={18} className="shrink-0 text-ink-muted" aria-hidden />
+          <Search size={15} className="shrink-0 text-ink-muted" aria-hidden />
           <input
             aria-label="Find a workspace or room"
             placeholder="Find a workspace or room"
             enterKeyHint="go"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="min-h-11 w-full min-w-0 bg-transparent focus-visible:outline-none"
+            className="min-h-9 w-full min-w-0 bg-transparent text-sm focus-visible:outline-none pointer-coarse:min-h-11 pointer-coarse:text-base"
           />
           <button
             type="submit"
             disabled={results.length === 0}
-            className="min-h-8 shrink-0 rounded-md bg-brand-soft px-2.5 text-sm font-semibold text-brand-ink transition-colors enabled:hover:bg-surface-hover disabled:opacity-45"
+            className="min-h-7 shrink-0 rounded-md bg-brand-soft px-2 text-xs font-semibold text-brand-ink transition-colors enabled:hover:bg-surface-hover disabled:opacity-45 pointer-coarse:min-h-11"
           >
             Open
           </button>
         </form>
-        <ul className="sidebar-scrollbar min-h-0 space-y-0.5 overflow-y-auto p-1" aria-label="Destinations">
-          {results.map(({ href, label, group }) => (
-            <li key={`${group}:${href}`}>
-              <Link to={href} onClick={() => changeOpen(false)} className="flex min-h-10 items-center gap-3 rounded-lg px-2 text-sm hover:bg-surface-hover focus-visible:bg-surface-hover">
-                {group === "Workspace" ? <PanelsTopLeft size={16} aria-hidden /> : <AudioLines size={16} aria-hidden />}
-                <span className="min-w-0 flex-1 truncate">{label}</span>
-                <span className="text-xs text-ink-muted">{group}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {results.length === 0 && <p role="status" className="px-2 pb-2 text-sm text-ink-muted">No destinations found.</p>}
+        {results.length > 0 && (
+          <ul className="sidebar-scrollbar min-h-0 overflow-y-auto" aria-label="Destinations">
+            {results.map(({ href, label, group }) => (
+              <li key={`${group}:${href}`}>
+                <Link to={href} onClick={() => changeOpen(false)} className="flex min-h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-surface-hover focus-visible:bg-surface-hover pointer-coarse:min-h-11">
+                  {group === "Workspace" ? <PanelsTopLeft size={14} className="shrink-0" aria-hidden /> : <AudioLines size={14} className="shrink-0" aria-hidden />}
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  <span className="shrink-0 text-[11px] text-ink-muted">{group}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {results.length === 0 && <p role="status" className="px-2 py-1 text-sm text-ink-muted">No destinations found.</p>}
       </DialogContent>
     </Dialog>
   );

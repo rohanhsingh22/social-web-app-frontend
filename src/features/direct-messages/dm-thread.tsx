@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { SendHorizonal, AlertCircle, Flag, LogIn } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ProfileAvatar } from "@/components/common/user-profile-menu";
@@ -18,6 +18,7 @@ import { useDmSocket } from "@/features/direct-messages/use-dm-socket";
 import { formatPresence } from "@/lib/format-presence";
 import { type DmErrorPayload } from "@/lib/realtime";
 import { CHAT_MESSAGE_MAX_LENGTH, chatMessageLength } from "@/lib/chat-message";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ChatComposerInput } from "@/components/chat/chat-composer-input";
@@ -34,6 +35,7 @@ export function DmThread({
   unreadCount?: number;
 }) {
   const navigate = useNavigate();
+  const messageLengthId = useId();
   const authQuery = useAuthSession();
   const userId = authQuery.data?.user?.id ?? null;
   const isLoggedIn = Boolean(authQuery.data);
@@ -419,7 +421,7 @@ export function DmThread({
       </div>
 
       {/* Composer */}
-      <footer className="channel-chat-footer border-t p-3">
+      <footer className="shrink-0 px-3 pt-1.5 pb-3">
         {!isLoggedIn ? (
           <div className="mb-3 rounded-xl border border-brand-soft bg-brand-soft p-4">
             <p className="text-sm font-bold text-ink">Login to chat</p>
@@ -460,9 +462,11 @@ export function DmThread({
                 </p>
               </div>
             ) : null}
-            <div className="flex items-end gap-2">
+            <div className="channel-composer rounded-xl border">
               <ChatComposerInput
+                variant="plain"
                 aria-label="Message"
+                aria-describedby={messageLengthId}
                 value={message}
                 onValueChange={setMessage}
                 disabled={
@@ -481,28 +485,39 @@ export function DmThread({
                         ? "Connecting..."
                         : "Type a message…"
                 }
-                className="min-h-9 max-h-28 pointer-coarse:min-h-11"
+                actions={(
+                  <>
+                    <span
+                      id={messageLengthId}
+                      className={cn(
+                        "text-[11px] tabular-nums text-ink-muted",
+                        messageLength < CHAT_MESSAGE_MAX_LENGTH - 30 && "sr-only",
+                        messageLength >= CHAT_MESSAGE_MAX_LENGTH && "font-semibold text-brand-ink",
+                      )}
+                    >
+                      {messageLength}/{CHAT_MESSAGE_MAX_LENGTH}
+                    </span>
+                    <Button
+                      type="button"
+                      className="text-xs"
+                      disabled={
+                        !isLoggedIn ||
+                        banned ||
+                        muted ||
+                        status !== "connected" ||
+                        sendState.status === "sending" ||
+                        !isValidMessage
+                      }
+                      onClick={handleSend}
+                      aria-label="Send message"
+                    >
+                      Send
+                      <SendHorizonal className="size-3.5" aria-hidden />
+                    </Button>
+                  </>
+                )}
               />
-              <Button
-                type="button"
-                size="icon"
-                disabled={
-                  !isLoggedIn ||
-                  banned ||
-                  muted ||
-                  status !== "connected" ||
-                  sendState.status === "sending" ||
-                  !isValidMessage
-                }
-                onClick={handleSend}
-                aria-label="Send message"
-              >
-                <SendHorizonal className="h-5 w-5" aria-hidden />
-              </Button>
             </div>
-            <p className="mt-1 text-xs text-ink-subtle">
-              {messageLength}/{CHAT_MESSAGE_MAX_LENGTH}
-            </p>
           </>
         )}
       </footer>

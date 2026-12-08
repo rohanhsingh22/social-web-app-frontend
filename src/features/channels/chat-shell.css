@@ -20,7 +20,7 @@
   --chat-shadow: rgb(18 24 46 / 8%);
   --chat-own: color-mix(in srgb, var(--brand) 12%, var(--surface));
   --chat-own-border: color-mix(in srgb, var(--brand) 26%, var(--line));
-  background: var(--background);
+  background: color-mix(in srgb, var(--surface) 82%, var(--background));
 }
 
 .dark .chat-background {
@@ -28,10 +28,15 @@
   --chat-own: color-mix(in srgb, var(--brand) 18%, var(--surface));
 }
 
-.channel-chat-header,
-.channel-chat-footer {
+.channel-chat-header {
   border-color: var(--chat-border);
   background: var(--chat-chrome);
+}
+
+.channel-chat-header { height: 3.5rem; }
+
+@media (min-width: 40rem) {
+  .channel-chat-header { height: 3.875rem; }
 }
 
 .channel-chat-roster {
@@ -120,6 +125,34 @@
   align-items: flex-end;
 }
 
+.channel-message-text:has(.channel-message-count) .channel-message-bubble {
+  align-self: stretch;
+}
+
+.channel-message-count {
+  position: relative;
+  align-self: flex-end;
+  min-width: 1.25rem;
+  margin-block-start: -0.375rem;
+  margin-inline-end: 0.5rem;
+  padding: 0 0.25rem;
+  border: 1px solid var(--chat-border);
+  border-radius: 0.5rem;
+  background: var(--chat-chrome);
+  color: var(--ink-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1rem;
+  text-align: center;
+}
+
+.channel-message-count[data-reacted] {
+  border-color: var(--chat-own-border);
+  background: var(--chat-own);
+  color: var(--brand-ink);
+}
+
 .channel-message-actions {
   display: flex;
   flex: none;
@@ -204,11 +237,5 @@
 
 .channel-composer {
   border-color: var(--chat-border);
-  background: var(--surface);
-  box-shadow: 0 4px 14px var(--chat-shadow);
-}
-
-.channel-composer:focus-within {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+  background: var(--chat-chrome);
 }

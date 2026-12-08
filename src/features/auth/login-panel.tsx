@@ -4,7 +4,9 @@ import conversationLounge from "@/assets/auth/conversation-lounge.webp";
 import { ProviderLoginButton } from "@/components/auth/provider-login-button";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAuthProvidersQuery, useAuthSession } from "@/rtk/auth/auth-api";
+import { useAuthProvidersQuery, useAuthSession, useOtherBrowserSessionQuery } from "@/rtk/auth/auth-api";
+import { AccountOAuthResult } from "@/features/auth/account-oauth-result";
+import { switchBrowserAccount } from "@/lib/browser-account";
 
 function LoginOptions() {
   const { data: providers, isLoading, isError, isFetching, refetch } = useAuthProvidersQuery();
@@ -64,6 +66,10 @@ function LoginOptions() {
 export function LoginPanel() {
   const navigate = useNavigate();
   const authQuery = useAuthSession();
+  const { data: alternate } = useOtherBrowserSessionQuery(undefined, {
+    skip: authQuery.isLoading || Boolean(authQuery.data),
+    refetchOnMountOrArgChange: true,
+  });
 
   useEffect(() => {
     if (authQuery.data) {
@@ -94,7 +100,13 @@ export function LoginPanel() {
           <p className="mt-3 max-w-[34ch] text-[15px] leading-relaxed text-ink-muted sm:text-base">
             Join a public room, share a thought, or catch up with someone you know.
           </p>
-          <div className="mt-6 sm:mt-8">
+          <div className="mt-6 grid gap-3 sm:mt-8">
+            <AccountOAuthResult />
+            {alternate && (
+              <Button variant="secondary" onClick={() => switchBrowserAccount(alternate.slot, alternate.userId)}>
+                <span className="truncate">Continue as {alternate.displayName}</span>
+              </Button>
+            )}
             {authQuery.isLoading || authQuery.data ? (
               <div className="grid gap-3" role="status">
                 <span className="sr-only">Checking your session</span>

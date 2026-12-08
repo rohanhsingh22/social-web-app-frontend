@@ -2,11 +2,13 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { config } from "@/lib/config";
 import { ensureFreshAccessToken, getAccessToken, clearAccessToken } from "@/lib/auth-token";
+import { applyBrowserAccountHeaders } from "@/lib/browser-account";
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: config.apiBaseUrl,
   credentials: "include",
   prepareHeaders: (headers) => {
+    applyBrowserAccountHeaders(headers);
     headers.set("Accept", "application/json");
 
     if (!headers.has("Content-Type")) {
@@ -30,7 +32,7 @@ const baseQueryWithReauth: BaseQueryFn<
   let result = await rawBaseQuery(args, api, extraOptions);
 
   const requestUrl = typeof args === "string" ? args : args.url;
-  const canRefresh = requestUrl !== "/auth/refresh";
+  const canRefresh = requestUrl !== "/auth/refresh" && requestUrl !== "/auth/logout";
 
   if (canRefresh && result.error && result.error.status === 401) {
     const freshToken = await ensureFreshAccessToken();

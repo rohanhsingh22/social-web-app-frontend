@@ -23,6 +23,8 @@ import { useAuthSession, useLogout } from "@/features/auth/api";
 import { DeleteAccountPanel } from "@/features/settings/delete-account-panel";
 import { ContactPreferences, NotificationPreferencesPanel } from "@/features/settings/communication-settings";
 import { DeviceSessions } from "@/features/settings/device-sessions";
+import { AccountSignIns } from "@/features/settings/account-sign-ins";
+import { AccountOAuthResult } from "@/features/auth/account-oauth-result";
 import { AppearanceSettings } from "@/features/settings/appearance-settings";
 import {
   CharacterSettings,
@@ -76,7 +78,7 @@ const sections = [
   {
     id: "account",
     label: "Account",
-    description: "HiRotoli ID, profile, and sign-out",
+    description: "Profile, linked sign-ins, and account switching",
     icon: CircleUserRound,
   },
 ] as const;
@@ -175,9 +177,10 @@ function AccountSettings() {
           </Button>
         </div>
       </SettingsPanel>
+      <AccountSignIns />
       <SettingsPanel
         title="Session"
-        description="Sign out of HiRotoli on this device."
+        description="Sign out of this HiRotoli account on this browser."
       >
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-4 sm:px-5">
           <p className="text-sm font-semibold">Sign-in method</p>
@@ -372,7 +375,8 @@ export function SettingsPage() {
             title="Sign in to manage settings"
             description="Your preferences and privacy controls are saved to your account."
           >
-            <div className="p-4 sm:px-5">
+            <div className="grid justify-items-start gap-3 p-4 sm:px-5">
+              <AccountOAuthResult />
               <Button asChild className="settings-action">
                 <Link to="/login">Sign in</Link>
               </Button>

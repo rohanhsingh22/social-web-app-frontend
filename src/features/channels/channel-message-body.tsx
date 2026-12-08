@@ -3,7 +3,6 @@ import { Flag } from "lucide-react";
 import { ChatEmoteImage } from "@/components/chat/chat-emote";
 import { Button } from "@/components/ui/button";
 import { thumbsUpEmote } from "@/lib/chat-emotes";
-import { cn } from "@/lib/utils";
 import type { ChannelReaction } from "@/types/domain";
 import type { SetChannelReaction } from "./use-channel-socket";
 
@@ -43,10 +42,6 @@ export function ChannelMessageBody({ messageId, reactions, setReaction, onReport
   }
 
   const label = `Thumbs Up, ${count} ${count === 1 ? "reaction" : "reactions"}`;
-  const countClass = cn(
-    "mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-xs tabular-nums text-ink-muted",
-    reacted && "border-brand bg-brand-soft text-brand-ink",
-  );
 
   return (
     <>
@@ -54,9 +49,8 @@ export function ChannelMessageBody({ messageId, reactions, setReaction, onReport
         <div className="channel-message-text">
           {children}
           {count > 0 && (
-            <span className={countClass}>
+            <span className="channel-message-count" data-reacted={reacted || undefined} title={label}>
               <span className="sr-only">{label}</span>
-              <ChatEmoteImage emote={thumbsUpEmote} decorative />
               <span aria-hidden>{count.toLocaleString()}</span>
             </span>
           )}

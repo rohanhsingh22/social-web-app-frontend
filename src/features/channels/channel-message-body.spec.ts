@@ -24,13 +24,15 @@ describe("channel message reactions", () => {
     expect(markup).not.toContain("Heart");
   });
 
-  it("keeps the count visible to readers who have no available actions", () => {
+  it("shows just the number, with an accessible label, to readers without actions", () => {
     const markup = renderToStaticMarkup(createElement(ChannelMessageBody, {
       messageId: "message-id",
       reactions: [{ emoji: "blob_thumbs_up", count: 1, reacted: false }],
     }, "A channel message"));
 
     expect(markup).toContain("Thumbs Up, 1 reaction");
+    expect(markup).toContain('<span aria-hidden="true">1</span>');
+    expect(markup).not.toContain("<img");
     expect(markup).not.toContain("<button");
   });
 });
