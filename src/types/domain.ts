@@ -409,6 +409,8 @@ export type HomeConnection = {
   userId: string;
   publicUserId: string | null;
   displayName: string;
+  statusText?: string;
+  statusExpiresAt?: string;
   avatarUrl?: string;
   profilePicture?: ProfilePicture;
   characterConfig: CharacterConfig | null;

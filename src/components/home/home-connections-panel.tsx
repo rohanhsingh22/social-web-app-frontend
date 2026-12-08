@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HomeInviteAudience } from "./home-invite-audience";
 import { formatPresence } from "@/lib/format-presence";
 import { ArrowUpRight, ChevronDown, LogIn, Plus, Shield, UsersRound } from "lucide-react";
@@ -273,6 +273,15 @@ function ConnectionRow({
         : "In a Home"
       : null;
   const status = homeStatus ? `${presence} · ${homeStatus}` : presence;
+  const { statusText, statusExpiresAt } = connection;
+  const [expiredAt, setExpiredAt] = useState<string>();
+  useEffect(() => {
+    if (!statusExpiresAt) return;
+    const remaining = Date.parse(statusExpiresAt) - Date.now();
+    const timeout = window.setTimeout(() => setExpiredAt(statusExpiresAt), Math.max(0, remaining));
+    return () => window.clearTimeout(timeout);
+  }, [statusExpiresAt]);
+  const showProfileStatus = statusText && statusExpiresAt && statusExpiresAt !== expiredAt;
   const compactHomeStatus = online && inOtherHome;
   const actionLabel = inOtherHome
     ? `Ask to join ${connection.displayName}'s Home`
@@ -288,22 +297,23 @@ function ConnectionRow({
       className="min-h-11 min-w-0 gap-2.5 text-sm leading-tight"
       secondaryClassName="mt-0.5 text-xs leading-tight"
       secondary={
-        <span title={status}>
-          <span
-            aria-hidden
-            className={`mr-1 inline-block size-1.5 rounded-full align-middle ${online ? "bg-emerald-400" : "bg-[#aba5aa]"}`}
-          />
-          <span
-            className={compactHomeStatus ? "sr-only sm:not-sr-only" : undefined}
-          >
-            {status}
-          </span>
-          {compactHomeStatus && (
-            <span className="sm:hidden" aria-hidden>
-              {homeStatus}
+        <>
+          <span className="block truncate" title={status}>
+            <span
+              aria-hidden
+              className={`mr-1 inline-block size-1.5 rounded-full align-middle ${online ? "bg-emerald-400" : "bg-[#aba5aa]"}`}
+            />
+            <span className={compactHomeStatus ? "sr-only sm:not-sr-only" : undefined}>
+              {status}
             </span>
+            {compactHomeStatus && (
+              <span className="sm:hidden" aria-hidden>{homeStatus}</span>
+            )}
+          </span>
+          {showProfileStatus && (
+            <span className="mt-0.5 block truncate text-ink" title={statusText}>{statusText}</span>
           )}
-        </span>
+        </>
       }
       trailing={
         canAct ? (

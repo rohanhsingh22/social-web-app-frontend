@@ -444,6 +444,7 @@ function SentRequestRow({ request }: { request: ConnectionRequest }) {
 
 function FindSomeone() {
   const [rawQuery, setRawQuery] = useState("");
+  const [pointerFocus, setPointerFocus] = useState(false);
   const [search, result, { lastArg }] = useLazySearchUsersQuery();
   const [connect, connectState] = useCreateConnectionRequestMutation();
   const user = result.currentData?.users[0];
@@ -474,7 +475,10 @@ function FindSomeone() {
           placeholder="HT-7K4M9Q2X"
           aria-label="HiRotoli ID"
           autoComplete="off"
-          className="min-w-0 flex-1 basis-36"
+          onPointerDown={() => setPointerFocus(true)}
+          onBlur={() => setPointerFocus(false)}
+          data-pointer-focus={pointerFocus}
+          className="min-w-0 flex-1 basis-36 focus-visible:border-line-strong enabled:hover:border-line-strong data-[pointer-focus=true]:focus:outline-none"
         />
         <Button
           type="submit"

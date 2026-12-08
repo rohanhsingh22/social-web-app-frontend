@@ -969,6 +969,8 @@ export function normalizeHomeConnection(value: unknown): HomeConnection {
       record.displayName ?? record.display_name,
       "Someone",
     ),
+    statusText: asOptionalString(record.statusText ?? record.status_text),
+    statusExpiresAt: asOptionalString(record.statusExpiresAt ?? record.status_expires_at),
     avatarUrl,
     profilePicture:
       isRecord(profilePicture) || avatarUrl ? normalizeProfilePicture(record) : undefined,

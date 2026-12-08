@@ -1,12 +1,26 @@
 import { useEffect, useState } from "react";
+import { ArrowUpRight, Hash, UserRound } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import conversationLounge from "@/assets/auth/conversation-lounge.webp";
+import logoDark from "@/assets/app-logo/hirotoli-dark.webp";
+import logoLight from "@/assets/app-logo/hirotoli-light.webp";
 import { ProviderLoginButton } from "@/components/auth/provider-login-button";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthProvidersQuery, useAuthSession, useOtherBrowserSessionQuery } from "@/rtk/auth/auth-api";
 import { AccountOAuthResult } from "@/features/auth/account-oauth-result";
 import { switchBrowserAccount } from "@/lib/browser-account";
+import { LoginCarousel } from "./login-carousel";
+import "./login-panel.css";
+
+function SignInSkeleton({ label }: { label: string }) {
+  return (
+    <div className="grid gap-2.5" role="status">
+      <span className="sr-only">{label}</span>
+      <Skeleton className="h-13 rounded-xl" />
+      <Skeleton className="h-13 rounded-xl" />
+    </div>
+  );
+}
 
 function LoginOptions() {
   const { data: providers, isLoading, isError, isFetching, refetch } = useAuthProvidersQuery();
@@ -21,26 +35,20 @@ function LoginOptions() {
   }, []);
 
   if (isLoading) {
-    return (
-      <div className="grid gap-3" role="status">
-        <span className="sr-only">Loading sign-in options</span>
-        <Skeleton className="h-11 rounded-lg" />
-        <Skeleton className="h-11 rounded-lg" />
-      </div>
-    );
+    return <SignInSkeleton label="Loading sign-in options" />;
   }
 
   if (providers?.length) {
     return (
-      <div className="grid gap-3">
+      <div className="grid gap-2.5">
         {providers.map((provider) => (
-      <ProviderLoginButton
-        key={provider.id}
-        provider={provider}
-        disabled={redirectingProvider !== null}
-        pending={redirectingProvider === provider.id}
-        onContinue={setRedirectingProvider}
-      />
+          <ProviderLoginButton
+            key={provider.id}
+            provider={provider}
+            disabled={redirectingProvider !== null}
+            pending={redirectingProvider === provider.id}
+            onContinue={setRedirectingProvider}
+          />
         ))}
       </div>
     );
@@ -78,59 +86,49 @@ export function LoginPanel() {
   }, [authQuery.data, navigate]);
 
   return (
-    <div className="mx-auto grid min-h-full max-w-[86rem] content-center gap-6 px-3 py-5 sm:px-6 min-[70rem]:grid-cols-[1.1fr_0.9fr] min-[70rem]:gap-0">
-      <div className="relative isolate flex min-h-57 flex-col justify-end overflow-hidden rounded-[1.5rem] bg-[#213734] px-5 pb-5 pt-20 sm:min-h-72 sm:p-8 min-[70rem]:min-h-[35rem] min-[70rem]:p-[clamp(2rem,4vw,4rem)]">
-        <img
-          src={conversationLounge}
-          alt=""
-          className="absolute inset-0 -z-20 size-full object-cover object-[center_43%] lg:object-[center_47%]"
-          fetchPriority="high"
-        />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(9,19,19,.91)_0%,rgba(9,19,19,.44)_40%,transparent_73%)]" />
-        <p className="max-w-[15ch] text-balance text-[clamp(1.75rem,4.8vw,3.75rem)] font-semibold leading-[1.03] tracking-[-0.05em] text-[#fff5e8]">
-          Find your people.
-        </p>
-      </div>
+    <div className="login-page">
+      <div className="login-layout">
+        <section aria-labelledby="login-title" className="login-form">
+          <div className="mx-auto w-full max-w-[23rem]">
+            <div className="mb-5 flex items-center gap-2.5 text-sm font-semibold tracking-tight">
+              <span className="grid size-9 place-items-center rounded-[0.7rem] border border-line bg-surface-muted">
+                <img src={logoLight} alt="" width={24} height={24} className="rounded-md dark:hidden" />
+                <img src={logoDark} alt="" width={24} height={24} className="hidden rounded-md dark:block" />
+              </span>
+              HiRotoli
+            </div>
+            <h1 id="login-title" className="text-[clamp(2rem,4.5vw,3.25rem)] leading-[1.06] font-semibold tracking-[-0.055em]">
+              Sign in<span className="sr-only"> to HiRotoli</span>
+            </h1>
+            <p className="mt-2.5 max-w-[34ch] text-sm leading-relaxed text-ink-muted sm:text-[15px]">
+              Join a room, share a thought, or pick up a conversation.
+            </p>
+            <div className="mt-6 grid gap-2.5">
+              <AccountOAuthResult />
+              {alternate && (
+                <Button size="none" variant="secondary" className="flex min-h-13 min-w-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold" onClick={() => switchBrowserAccount(alternate.slot, alternate.userId)}>
+                  <UserRound className="size-4 shrink-0" aria-hidden />
+                  <span className="truncate">Continue as {alternate.displayName}</span>
+                </Button>
+              )}
+              {authQuery.isLoading || authQuery.data ? <SignInSkeleton label="Checking your session" /> : <LoginOptions />}
+            </div>
+            <div className="mt-5 border-t border-line pt-4">
+              <Link to="/" className="login-guest">
+                <Hash className="size-4 shrink-0" aria-hidden />
+                <span className="flex-1">Browse public rooms</span>
+                <ArrowUpRight className="size-4 shrink-0" aria-hidden />
+              </Link>
+              <nav aria-label="Legal" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+                <Link to="/terms" className="py-1 underline-offset-4 hover:underline">Terms of Service</Link>
+                <Link to="/privacy" className="py-1 underline-offset-4 hover:underline">Privacy Policy</Link>
+              </nav>
+            </div>
+          </div>
+        </section>
 
-      <section aria-labelledby="login-title" className="flex items-center justify-center px-1 pb-5 sm:px-6 lg:px-12 lg:py-12">
-        <div className="w-full max-w-[25rem]">
-          <h1 id="login-title" className="text-[clamp(1.9rem,4.2vw,3.35rem)] font-semibold leading-[1.08] tracking-[-0.05em]">
-            Sign in to HiRotoli
-          </h1>
-          <p className="mt-3 max-w-[34ch] text-[15px] leading-relaxed text-ink-muted sm:text-base">
-            Join a public room, share a thought, or catch up with someone you know.
-          </p>
-          <div className="mt-6 grid gap-3 sm:mt-8">
-            <AccountOAuthResult />
-            {alternate && (
-              <Button variant="secondary" onClick={() => switchBrowserAccount(alternate.slot, alternate.userId)}>
-                <span className="truncate">Continue as {alternate.displayName}</span>
-              </Button>
-            )}
-            {authQuery.isLoading || authQuery.data ? (
-              <div className="grid gap-3" role="status">
-                <span className="sr-only">Checking your session</span>
-                <Skeleton className="h-11 rounded-lg" />
-                <Skeleton className="h-11 rounded-lg" />
-              </div>
-            ) : (
-              <LoginOptions />
-            )}
-          </div>
-          <p className="mt-4 max-w-[40ch] text-xs leading-relaxed text-ink-muted">
-            Read our <Link to="/terms" className="underline">Terms of Service</Link> and{" "}
-            <Link to="/privacy" className="underline">Privacy Policy</Link>.
-          </p>
-          <div className="mt-6 border-t border-line pt-4 sm:mt-8 sm:pt-5">
-            <Link
-              to="/"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-brand-ink hover:underline"
-            >
-              Browse public rooms
-            </Link>
-          </div>
-        </div>
-      </section>
+        <LoginCarousel />
+      </div>
     </div>
   );
 }

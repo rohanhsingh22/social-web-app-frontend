@@ -23,6 +23,16 @@ import {
 
 const DISPLAY_NAME_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
 
+const STATUS_GROUPS = [
+  { label: "Home", choices: ["Hanging out in Home", "Open to Home invites", "Up for voice chat"] },
+  { label: "Chat", choices: ["Open to chat", "Meeting new people", "Catching up with my Toli"] },
+  { label: "Availability", choices: ["Taking a break", "Busy right now"] },
+];
+
+function isPresetStatus(status: string) {
+  return STATUS_GROUPS.some(({ choices }) => choices.includes(status));
+}
+
 const GENDER_OPTIONS = [
   { value: "male", label: "Male" },
   { value: "female", label: "Female" },
@@ -159,6 +169,9 @@ export function ProfileEditDialog({
       }).format(nextNameChange) + "."
     : "You can change your display name once every two weeks.";
   const updateProfile = useUpdateMyProfile();
+  const savedStatus = profile.statusText ?? "";
+  const hasLegacyStatus = Boolean(savedStatus) && !isPresetStatus(savedStatus);
+  const canSetStatusDuration = isPresetStatus(form.statusText);
 
   function changeOpen(next: boolean) {
     if (updateProfile.isPending) return;
@@ -191,8 +204,8 @@ export function ProfileEditDialog({
       await updateProfile.mutateAsync({
         ...(displayName !== profile.displayName && !nameLocked && { displayName }),
         bio: form.bio.trim(),
-        ...((form.statusText.trim() !== (profile.statusText ?? "") || form.statusDurationMinutes !== 240) && {
-          statusText: form.statusText.trim(),
+        ...((form.statusText !== savedStatus || (canSetStatusDuration && form.statusDurationMinutes !== 240)) && {
+          statusText: form.statusText,
           statusDurationMinutes: form.statusDurationMinutes,
         }),
         dob: form.dob || undefined,
@@ -242,11 +255,18 @@ export function ProfileEditDialog({
               </EditorField>
               <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
                 <EditorField label="Status">
-                  <Input maxLength={80} value={form.statusText} placeholder="Open to chat"
-                    onChange={(event) => changeField("statusText", event.target.value)} />
+                  <Select value={form.statusText} onChange={(event) => changeField("statusText", event.target.value)}>
+                    <option value="">No status</option>
+                    {hasLegacyStatus && <option value={savedStatus}>{savedStatus} (current)</option>}
+                    {STATUS_GROUPS.map(({ label, choices }) => (
+                      <optgroup key={label} label={label}>
+                        {choices.map((status) => <option key={status} value={status}>{status}</option>)}
+                      </optgroup>
+                    ))}
+                  </Select>
                 </EditorField>
                 <EditorField label="Clear after">
-                  <Select value={form.statusDurationMinutes} disabled={!form.statusText.trim()}
+                  <Select value={form.statusDurationMinutes} disabled={!canSetStatusDuration}
                     onChange={(event) => changeField("statusDurationMinutes", Number(event.target.value) as 60 | 240 | 1440)}>
                     <option value={60}>1 hour</option>
                     <option value={240}>4 hours</option>
