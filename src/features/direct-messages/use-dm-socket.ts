@@ -184,46 +184,25 @@ export function useDmSocket(
   );
 }
 
-function sendDmMessage(
+async function sendDmMessage(
   socket: Socket | null,
   conversationId: string | undefined,
   body: string,
   voiceAudio?: string,
 ): Promise<SendResult> {
-  return new Promise((resolve) => {
-    if (!socket || !socket.connected) {
-      resolve({ ok: false, code: "OFFLINE" });
-      return;
-    }
+  if (!socket?.connected) return { ok: false, code: "OFFLINE" };
+  if (!conversationId) return { ok: false, code: "CONVERSATION_REQUIRED" };
 
-    if (!conversationId) {
-      resolve({ ok: false, code: "CONVERSATION_REQUIRED" });
-      return;
-    }
+  const payload = voiceAudio ? { conversationId, voiceAudio } : { conversationId, body };
+  try {
+    const ack: DmSendAck | undefined = await socket
+      .timeout(10_000)
+      .emitWithAck("dm:message:send", payload);
 
-    if (voiceAudio) {
-      void socket.timeout(10000).emitWithAck("dm:message:send", { conversationId, voiceAudio })
-        .then(handleAck, () => resolve({ ok: false, code: "NO_ACK" }));
-      return;
-    }
-    socket.emit(
-      "dm:message:send",
-      { conversationId, body },
-      handleAck,
-    );
-
-    function handleAck(ack: DmSendAck | undefined) {
-      if (!ack) {
-        resolve({ ok: false, code: "NO_ACK" });
-        return;
-      }
-
-      if (ack.ok) {
-        resolve({ ok: true, message: normalizeDmMessageForSocket(ack.message) });
-        return;
-      }
-
-      resolve({ ok: false, code: ack.code, retryAfterMs: ack.retryAfterMs });
-    }
-  });
+    if (!ack) return { ok: false, code: "NO_ACK" };
+    if (!ack.ok) return { ok: false, code: ack.code, retryAfterMs: ack.retryAfterMs };
+    return { ok: true, message: normalizeDmMessageForSocket(ack.message) };
+  } catch {
+    return { ok: false, code: "NO_ACK" };
+  }
 }

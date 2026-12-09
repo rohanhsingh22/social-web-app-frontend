@@ -661,6 +661,8 @@ function errorMessage(code: string): string {
       return `Message must be ${CHAT_MESSAGE_MAX_LENGTH} characters or fewer.`;
     case "RATE_LIMITED":
       return "You are sending messages too quickly.";
+    case "SPAM_DETECTED":
+      return "This message looks like spam. Edit it and try again.";
     case "NO_ACK":
       return "The server did not confirm your message.";
     default:

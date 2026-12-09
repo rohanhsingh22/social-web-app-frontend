@@ -263,46 +263,25 @@ export function useChannelSocket(
   );
 }
 
-function sendChannelMessage(
+async function sendChannelMessage(
   socket: Socket | null,
   channelId: string | undefined,
   body: string,
   voiceAudio?: string,
 ): Promise<SendResult> {
-  return new Promise((resolve) => {
-    if (!socket || !socket.connected) {
-      resolve({ ok: false, code: "OFFLINE" });
-      return;
-    }
+  if (!socket?.connected) return { ok: false, code: "OFFLINE" };
+  if (!channelId) return { ok: false, code: "CHANNEL_REQUIRED" };
 
-    if (!channelId) {
-      resolve({ ok: false, code: "CHANNEL_REQUIRED" });
-      return;
-    }
+  const payload = voiceAudio ? { channelId, voiceAudio } : { channelId, body };
+  try {
+    const ack: SendAck | undefined = await socket
+      .timeout(10_000)
+      .emitWithAck("channel:message:send", payload);
 
-    if (voiceAudio) {
-      void socket.timeout(10000).emitWithAck("channel:message:send", { channelId, voiceAudio })
-        .then(handleAck, () => resolve({ ok: false, code: "NO_ACK" }));
-      return;
-    }
-    socket.emit(
-      "channel:message:send",
-      { channelId, body },
-      handleAck,
-    );
-
-    function handleAck(ack: SendAck | undefined) {
-      if (!ack) {
-        resolve({ ok: false, code: "NO_ACK" });
-        return;
-      }
-
-      if (ack.ok) {
-        resolve({ ok: true, message: normalizeChannelMessage(ack.message) });
-        return;
-      }
-
-      resolve({ ok: false, code: ack.code, retryAfterMs: ack.retryAfterMs });
-    }
-  });
+    if (!ack) return { ok: false, code: "NO_ACK" };
+    if (!ack.ok) return { ok: false, code: ack.code, retryAfterMs: ack.retryAfterMs };
+    return { ok: true, message: normalizeChannelMessage(ack.message) };
+  } catch {
+    return { ok: false, code: "NO_ACK" };
+  }
 }

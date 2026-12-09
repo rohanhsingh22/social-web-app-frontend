@@ -1089,6 +1089,8 @@ function errorMessage(code: string): string {
       return "You are sending messages too quickly.";
     case "TOLI_FORBIDDEN":
       return "This room belongs to another Toli.";
+    case "SPAM_DETECTED":
+      return "This message looks like spam. Edit it and try again.";
     case "NO_ACK":
       return "The server did not confirm your message.";
     default:
