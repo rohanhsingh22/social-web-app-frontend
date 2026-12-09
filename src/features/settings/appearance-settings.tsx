@@ -35,7 +35,7 @@ function AppearancePreview({ theme }: { theme: ThemeState }) {
     "#ff2e63";
 
   return (
-    <div className="flex min-w-0 flex-col px-5 py-5 sm:px-6">
+    <div className="flex min-w-0 flex-col bg-surface-muted/55 p-4 sm:p-6">
       <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
         <span
           className="size-2.5 rounded-full"
@@ -49,7 +49,7 @@ function AppearancePreview({ theme }: { theme: ThemeState }) {
         data-preview-accent={theme.accent}
         aria-hidden
         className={cn(
-          "grid min-h-42 flex-1 grid-cols-[2.75rem_minmax(0,1fr)] overflow-hidden rounded-xl border sm:grid-cols-[6.5rem_minmax(0,1fr)]",
+          "grid min-h-48 flex-1 grid-cols-[2.75rem_minmax(0,1fr)] overflow-hidden rounded-xl border shadow-sm sm:grid-cols-[6.5rem_minmax(0,1fr)] @min-[42rem]/appearance:min-h-80",
           dark
             ? "border-[#2c3347] bg-[#0e1018] text-[#f3f4fb]"
             : "border-[#dfe4ee] bg-[#f6f7fb] text-[#1a1c2e]",
@@ -80,8 +80,11 @@ function AppearancePreview({ theme }: { theme: ThemeState }) {
             <span className="hidden sm:inline">General</span>
           </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-3 p-3 sm:p-4">
-          <span className="text-sm font-semibold">General</span>
+        <div className="flex min-w-0 flex-col gap-3 p-3 sm:p-4 @min-[42rem]/appearance:p-5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Hash className="size-4 shrink-0 opacity-60" />
+            <span className="text-sm font-semibold">General</span>
+          </div>
           <div className="flex items-start gap-2">
             <span
               className="mt-0.5 size-6 shrink-0 rounded-full"
@@ -132,11 +135,11 @@ export function AppearanceSettings({
       size="lg"
     >
       <div className="@container/appearance">
-        <div className="grid @min-[42rem]/appearance:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid @min-[42rem]/appearance:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <AppearancePreview theme={theme} />
           <fieldset
             disabled={disabled}
-            className="min-w-0 border-t border-line px-5 py-5 sm:px-6 @min-[42rem]/appearance:border-l @min-[42rem]/appearance:border-t-0"
+            className="min-w-0 border-t border-line p-4 sm:p-6 @min-[42rem]/appearance:border-l @min-[42rem]/appearance:border-t-0"
           >
             <div role="group" aria-label="Color mode">
               <p className="mb-2.5 text-[15px] font-semibold">Color mode</p>
@@ -164,7 +167,7 @@ export function AppearanceSettings({
             </div>
             <div role="group" aria-label="Accent color" className="mt-5">
               <p className="mb-2.5 text-[15px] font-semibold">Accent color</p>
-              <div className="grid grid-cols-3 gap-1.5 @min-[21rem]/appearance:grid-cols-5">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))] gap-1.5">
                 {accentOptions.map(({ value, label, swatch }) => (
                   <Button
                     variant="plain"

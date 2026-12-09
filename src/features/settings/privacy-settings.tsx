@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { SettingsPanel } from "@/features/settings/settings-panel";
+import { ContactPreferences } from "@/features/settings/communication-settings";
 import { ProfilePrivacyPreview } from "./profile-privacy-preview";
 import {
   useBlocksQuery,
@@ -171,7 +172,7 @@ export function PrivacySettings({
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="settings-columns">
       <SettingsPanel
         title="Profile visibility"
         description="Choose which details signed-in members can see on your profile."
@@ -184,7 +185,7 @@ export function PrivacySettings({
               className="settings-action"
               disabled={disabled}
               onClick={hideOptionalDetails}
-              >
+            >
               Hide optional details
             </Button>
           </div>
@@ -193,7 +194,7 @@ export function PrivacySettings({
         <div className="divide-y divide-line px-4 sm:px-5">
           {VISIBILITY_FIELDS.map(({ key, title, description }) => (
             <div
-              className="flex items-center justify-between gap-4 py-2.5"
+              className="settings-row"
               key={key}
             >
               <div className="min-w-0">
@@ -211,7 +212,7 @@ export function PrivacySettings({
                   {description}
                 </p>
               </div>
-              <div className="flex min-h-11 items-center">
+              <div className="flex shrink-0 items-center">
                 <Switch
                   id={`visibility-switch-${key}`}
                   aria-labelledby={`visibility-${key}`}
@@ -225,35 +226,38 @@ export function PrivacySettings({
           ))}
         </div>
       </SettingsPanel>
-      <SettingsPanel
-        title="Profile visits"
-        description="Choose whether people see your name when you open their profile."
-        action={<Button variant="outline" asChild><Link to="/profile?section=visitors">See who visited</Link></Button>}
-      >
-        {settings.data && (
-          <label className="flex min-h-11 items-center justify-between gap-4 px-3 py-2 text-sm font-medium">
-            Share my profile visits
-            <Switch
-              checked={settings.data.shareProfileVisits}
-              disabled={settingsSave.isLoading}
-              onCheckedChange={(shareProfileVisits) => void saveSettings({ shareProfileVisits })}
-            />
-          </label>
-        )}
-        <p className="px-3 pb-3 text-xs text-ink-muted">
-          Turning this off removes your named visits from other people's lists.
-        </p>
-        {settingsSave.isError && <p role="alert" className="px-3 pb-3 text-sm text-danger-ink">Couldn't save your visit preference. Try again.</p>}
-      </SettingsPanel>
-      <BlockedUsersPanel />
-      <SettingsPanel
-        title="Your data & policies"
-        description="Read how HiRotoli handles your information, and find your privacy options."
-      >
-        <div className="p-3">
-          <Button variant="outline" asChild><Link to="/your-data">Open Your data & policies</Link></Button>
-        </div>
-      </SettingsPanel>
+      <div className="settings-stack">
+        <ContactPreferences />
+        <SettingsPanel
+          title="Profile visits"
+          description="Choose whether people see your name when you open their profile."
+          action={<Button variant="outline" asChild><Link to="/profile?section=visitors">See who visited</Link></Button>}
+        >
+          {settings.data && (
+            <label className="flex min-h-11 items-center justify-between gap-4 px-3 py-2 text-sm font-medium">
+              Share my profile visits
+              <Switch
+                checked={settings.data.shareProfileVisits}
+                disabled={settingsSave.isLoading}
+                onCheckedChange={(shareProfileVisits) => void saveSettings({ shareProfileVisits })}
+              />
+            </label>
+          )}
+          <p className="px-3 pb-3 text-xs text-ink-muted">
+            Turning this off removes your named visits from other people's lists.
+          </p>
+          {settingsSave.isError && <p role="alert" className="px-3 pb-3 text-sm text-danger-ink">Couldn't save your visit preference. Try again.</p>}
+        </SettingsPanel>
+        <BlockedUsersPanel />
+        <SettingsPanel
+          title="Your data & policies"
+          description="Read how HiRotoli handles your information, and find your privacy options."
+        >
+          <div className="p-3">
+            <Button variant="outline" asChild><Link to="/your-data">Open Your data & policies</Link></Button>
+          </div>
+        </SettingsPanel>
+      </div>
     </div>
   );
 }

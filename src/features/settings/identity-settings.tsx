@@ -7,6 +7,7 @@ import { WardrobePicker } from "@/features/character/wardrobe-picker";
 import { useMyProfile } from "@/features/profile/api";
 import { SettingsPanel } from "@/features/settings/settings-panel";
 import { HomeDisplaySettings } from "@/features/settings/home-display-settings";
+import { HomePrivacySettings } from "@/features/settings/home-privacy-settings";
 import { useSelectToliMutation, useTolisQuery } from "@/features/toli/api";
 import {
   PROVIDER_AVATAR_VALUE,
@@ -21,7 +22,7 @@ import {
 } from "@/rtk/character/character-api";
 import { useUpdateProfilePictureMutation } from "@/rtk/profile/profile-api";
 
-export function CharacterSettings({ userId }: { userId: string }) {
+export function CharacterSettings({ userId, publicUserId }: { userId: string; publicUserId?: string }) {
   const catalogQuery = useCharactersQuery();
   const selectionQuery = useMyCharacterQuery();
   const [save, saveState] = useSaveCharacterMutation();
@@ -40,72 +41,77 @@ export function CharacterSettings({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="grid gap-5">
-      <SettingsPanel
-        title="Home character"
-        description="Choose the 3D character you use in Home."
-      >
-        <div className="min-w-0 space-y-3 p-4 sm:p-5">
-          {catalogQuery.isLoading || selectionQuery.isLoading ? (
-            <Skeleton className="h-28 w-full rounded-xl" />
-          ) : catalogQuery.isError || !catalogQuery.data ? (
-            <div role="alert">
-              <p className="text-sm text-ink-muted">
-                Couldn’t load your characters.
+    <div className="settings-columns">
+      <div className="settings-stack">
+        <SettingsPanel
+          title="Home character"
+          description="Choose the 3D character you use in Home."
+        >
+          <div className="min-w-0 space-y-3 p-4 sm:p-5">
+            {catalogQuery.isLoading || selectionQuery.isLoading ? (
+              <Skeleton className="h-28 w-full rounded-xl" />
+            ) : catalogQuery.isError || !catalogQuery.data ? (
+              <div role="alert">
+                <p className="text-sm text-ink-muted">
+                  Couldn’t load your characters.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="settings-action mt-2"
+                  onClick={() => {
+                    void catalogQuery.refetch();
+                    void selectionQuery.refetch();
+                  }}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : (
+              <CharacterPicker
+                characters={catalogQuery.data}
+                selectedId={selectedId}
+                loadout={loadout}
+                pendingId={pendingId}
+                onSelect={(id) => void select(id)}
+              />
+            )}
+            {saveState.isError && (
+              <p role="alert" className="text-sm text-danger-ink">
+                Couldn’t save your character. Try again.
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="settings-action mt-2"
-                onClick={() => {
-                  void catalogQuery.refetch();
-                  void selectionQuery.refetch();
-                }}
-              >
-                Try again
-              </Button>
-            </div>
-          ) : (
-            <CharacterPicker
-              characters={catalogQuery.data}
-              selectedId={selectedId}
-              loadout={loadout}
-              pendingId={pendingId}
-              onSelect={(id) => void select(id)}
-            />
-          )}
-          {saveState.isError && (
-            <p role="alert" className="text-sm text-danger-ink">
-              Couldn’t save your character. Try again.
-            </p>
-          )}
-          {selection && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-ink-muted">
-              <span>
-                Event coins{" "}
-                <strong className="font-semibold text-ink">
-                  {selection.eventCoins}
-                </strong>
-              </span>
-              <span>
-                Owned characters{" "}
-                <strong className="font-semibold text-ink">
-                  {selection.ownedCharacterIds.length}
-                </strong>
-              </span>
-            </div>
-          )}
-        </div>
-      </SettingsPanel>
-      <HomeDisplaySettings userId={userId} />
-      <SettingsPanel
-        title="Wardrobe"
-        description="Equip items that appear on your character in Home."
-      >
-        <div className="min-w-0 p-4 sm:p-5">
-          <WardrobePicker />
-        </div>
-      </SettingsPanel>
+            )}
+            {selection && (
+              <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-ink-muted">
+                <span>
+                  Event coins{" "}
+                  <strong className="font-semibold text-ink">
+                    {selection.eventCoins}
+                  </strong>
+                </span>
+                <span>
+                  Owned characters{" "}
+                  <strong className="font-semibold text-ink">
+                    {selection.ownedCharacterIds.length}
+                  </strong>
+                </span>
+              </div>
+            )}
+          </div>
+        </SettingsPanel>
+        <SettingsPanel
+          title="Wardrobe"
+          description="Equip items that appear on your character in Home."
+        >
+          <div className="min-w-0 p-4 sm:p-5">
+            <WardrobePicker />
+          </div>
+        </SettingsPanel>
+      </div>
+      <div className="settings-stack">
+        <HomeDisplaySettings userId={userId} />
+        <HomePrivacySettings publicUserId={publicUserId} />
+      </div>
     </div>
   );
 }
@@ -166,7 +172,7 @@ export function ToliSettings({ active }: { active: boolean }) {
 
   if (!active) return null;
   return (
-    <div className="grid gap-5">
+    <div className={targetedToli && profile ? "settings-columns" : "settings-stack"}>
       <SettingsPanel
         title="Membership"
         description="Choose one Toli to join its private room."
@@ -223,26 +229,27 @@ export function ToliSettings({ active }: { active: boolean }) {
           </div>
         </SettingsPanel>
       )}
-      {status === "error" && (
-        <p role="alert" className="text-sm text-danger-ink">
-          {saveError ?? "Couldn’t save your Toli settings. Try again."}
-        </p>
+      {(changed || status !== "idle") && (
+        <div className="settings-wide settings-savebar flex flex-wrap items-center justify-between gap-3">
+          {status === "error" ? (
+            <p role="alert" className="text-sm text-danger-ink">
+              {saveError ?? "Couldn’t save your Toli settings. Try again."}
+            </p>
+          ) : (
+            <p role="status" className={status === "saved" ? "text-sm text-success-ink" : "text-sm text-ink-muted"}>
+              {status === "saved" ? "Toli settings saved." : "Unsaved Toli changes"}
+            </p>
+          )}
+          <Button
+            type="button"
+            className="settings-action"
+            disabled={!changed || saving || !profile || tolisQuery.isError}
+            onClick={() => void save()}
+          >
+            {saving ? "Saving…" : "Save Toli settings"}
+          </Button>
+        </div>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {status === "saved" && (
-          <p role="status" className="text-sm text-success-ink">
-            Toli settings saved.
-          </p>
-        )}
-        <Button
-          type="button"
-          className="settings-action"
-          disabled={!changed || saving || !profile || tolisQuery.isError}
-          onClick={() => void save()}
-        >
-          {saving ? "Saving…" : "Save Toli settings"}
-        </Button>
-      </div>
     </div>
   );
 }

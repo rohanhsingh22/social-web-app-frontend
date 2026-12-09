@@ -15,10 +15,10 @@ export function SettingsPanel({
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-surface">
+    <section className="settings-panel overflow-hidden rounded-xl border border-line bg-surface">
       <div
         className={cn(
-          "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line",
+          "settings-panel-header flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line",
           size === "lg" ? "px-5 py-4 sm:px-6" : "px-4 py-3",
         )}
       >

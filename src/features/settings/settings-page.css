@@ -1,0 +1,106 @@
+.settings-page {
+  max-width: 100rem;
+  --settings-gap: 1rem;
+}
+
+.settings-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  background: linear-gradient(105deg, var(--brand-soft), var(--surface-muted) 68%);
+}
+
+.settings-section-heading h2 {
+  font-family: var(--font-display);
+}
+
+.settings-section-icon {
+  display: grid;
+  flex: none;
+  width: 2.625rem;
+  height: 2.625rem;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--brand) 24%, var(--line));
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--brand-ink);
+}
+
+.settings-content {
+  container: settings-content / inline-size;
+}
+
+.settings-stack,
+.settings-columns {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--settings-gap);
+}
+
+.settings-columns {
+  align-items: start;
+}
+
+.settings-content .settings-panel {
+  min-width: 0;
+  border-radius: 0.875rem;
+}
+
+.settings-content .settings-panel-header {
+  padding: 0.875rem 1rem;
+  background: color-mix(in srgb, var(--surface-muted) 65%, var(--surface));
+}
+
+.settings-content .settings-panel-header p {
+  max-width: 60ch;
+}
+
+.settings-row {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+}
+
+.settings-account-identity {
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(110deg, var(--surface-muted), var(--surface));
+}
+
+.settings-content .settings-danger-panel .settings-panel {
+  border-color: color-mix(in srgb, var(--danger) 29%, var(--line));
+}
+
+.settings-content .settings-danger-panel .settings-panel-header {
+  background: color-mix(in srgb, var(--danger-soft) 54%, var(--surface));
+}
+
+.settings-savebar {
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.875rem;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgb(10 17 32 / 8%);
+}
+
+@container settings-content (min-width: 46rem) {
+  .settings-columns {
+    grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
+  }
+
+  .settings-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@container settings-content (min-width: 65rem) {
+  .settings-columns {
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+  }
+}

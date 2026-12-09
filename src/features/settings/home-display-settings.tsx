@@ -90,12 +90,13 @@ export function HomeDisplaySettings({ userId }: { userId: string }) {
         </fieldset>
         <div className="divide-y divide-line border-y border-line">
           {toggles.map(({ id, label, description }) => (
-            <div key={id} className="flex items-center justify-between gap-3 py-3">
+            <div key={id} className="settings-row">
               <div>
                 <label className="cursor-pointer text-sm font-semibold" htmlFor={`home-display-${id}`}>{label}</label>
                 <p id={`home-display-${id}-description`} className="text-xs text-ink-muted">{description}</p>
               </div>
               <Switch
+                className="shrink-0"
                 id={`home-display-${id}`}
                 aria-describedby={`home-display-${id}-description`}
                 checked={display[id]}

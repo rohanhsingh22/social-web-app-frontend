@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import { Bell, BellOff } from "lucide-react";
+import { AtSign, Bell, BellOff, House, MessageSquare, UserRoundPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,10 +10,10 @@ import { useSettingsQuery, useSetRoomMutedMutation, useUpdateSettingsMutation } 
 import type { Channel } from "@/types/domain";
 
 const notificationFields = [
-  ["directMessages", "Direct messages"],
-  ["connectionRequests", "Connection requests and acceptances"],
-  ["homeInvites", "Home invitations"],
-  ["channelMentions", "Channel mentions"],
+  ["directMessages", "Direct messages", MessageSquare],
+  ["connectionRequests", "Connections", UserRoundPlus, "New requests and accepted connections."],
+  ["homeInvites", "Home invitations", House],
+  ["channelMentions", "Channel mentions", AtSign, "Mentions use @ followed by a HiRotoli ID."],
 ] as const;
 
 export function NotificationPreferencesPanel() {
@@ -31,40 +31,53 @@ export function NotificationPreferencesPanel() {
     }
   }
 
+  if (!prefs) {
+    return (
+      <SettingsPanel title="Alerts">
+        <p role={query.isError ? "alert" : "status"} className="p-4 text-sm text-ink-muted">
+          {query.isError ? "Could not load notification settings." : "Loading notification settings…"}
+        </p>
+      </SettingsPanel>
+    );
+  }
+
   return (
-    <SettingsPanel title="Notifications" description="Choose which alerts you receive. Mentions use @ followed by a HiRotoli ID.">
-      {prefs ? (
-        <div className="grid gap-4 p-4 sm:p-5">
-          <div className="divide-y divide-line">
-            {notificationFields.map(([key, label]) => (
-              <label key={key} className="flex items-center justify-between gap-4 py-2 text-sm">
-                {label}
-                <Switch checked={prefs[key] !== false} disabled={update.isLoading}
-                  onCheckedChange={(enabled) => void save({ notifications: { [key]: enabled } })} />
-              </label>
-            ))}
-          </div>
-          <form key={(prefs.quietStart ?? "") + (prefs.quietEnd ?? "")} onSubmit={saveQuietHours} className="grid gap-3 border-t border-line pt-4">
-            <div>
-              <h3 className="font-semibold">Quiet hours</h3>
-              <p className="text-sm text-ink-muted">Pause new alerts while messages and invitations continue to arrive.</p>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Label className="grid gap-1">From<Input name="quiet-start" type="time" defaultValue={prefs.quietStart ?? ""} required /></Label>
-              <Label className="grid gap-1">Until<Input name="quiet-end" type="time" defaultValue={prefs.quietEnd ?? ""} required /></Label>
-            </div>
-            {prefs.quietStart && prefs.quietEnd && <p className="text-xs text-ink-muted">Time zone: {prefs.timeZone}</p>}
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" type="submit" disabled={update.isLoading}>Save quiet hours</Button>
-              {prefs.quietStart && <Button size="sm" type="button" variant="outline" disabled={update.isLoading}
-                onClick={() => void save({ notifications: { quietStart: null, quietEnd: null } })}>Clear quiet hours</Button>}
-            </div>
-          </form>
-          {update.isError && <p role="alert" className="text-sm text-danger-ink">Could not save notification settings.</p>}
+    <div className="settings-columns">
+      <SettingsPanel title="Alerts" description="Choose which activity sends you a notification.">
+        <div className="divide-y divide-line px-4 sm:px-5">
+          {notificationFields.map(([key, label, Icon, description]) => (
+            <label key={key} className="settings-row">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-muted text-brand-ink">
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  {description && <span className="block text-xs leading-5 text-ink-muted">{description}</span>}
+                </span>
+              </span>
+              <Switch className="shrink-0" checked={prefs[key] !== false} disabled={update.isLoading}
+                onCheckedChange={(enabled) => void save({ notifications: { [key]: enabled } })} />
+            </label>
+          ))}
         </div>
-      ) : <p role={query.isError ? "alert" : "status"} className="p-4 text-sm text-ink-muted">
-        {query.isError ? "Could not load notification settings." : "Loading notification settings..."}</p>}
-    </SettingsPanel>
+      </SettingsPanel>
+      <SettingsPanel title="Quiet hours" description="Pause alerts while messages and invitations continue to arrive.">
+        <form key={(prefs.quietStart ?? "") + (prefs.quietEnd ?? "")} onSubmit={saveQuietHours} className="@container/quiet-hours grid gap-4 p-4 sm:p-5">
+          <div className="grid gap-3 @min-[15rem]/quiet-hours:grid-cols-2">
+            <Label className="grid min-w-0 gap-1.5">From<Input name="quiet-start" type="time" defaultValue={prefs.quietStart ?? ""} required /></Label>
+            <Label className="grid min-w-0 gap-1.5">Until<Input name="quiet-end" type="time" defaultValue={prefs.quietEnd ?? ""} required /></Label>
+          </div>
+          {prefs.quietStart && prefs.quietEnd && <p className="text-xs text-ink-muted">Time zone {prefs.timeZone}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" type="submit" disabled={update.isLoading}>Save quiet hours</Button>
+            {prefs.quietStart && <Button size="sm" type="button" variant="outline" disabled={update.isLoading}
+              onClick={() => void save({ notifications: { quietStart: null, quietEnd: null } })}>Clear quiet hours</Button>}
+          </div>
+        </form>
+      </SettingsPanel>
+      {update.isError && <p role="alert" className="settings-wide text-sm text-danger-ink">Could not save notification settings.</p>}
+    </div>
   );
 }
 
@@ -74,7 +87,7 @@ export function ContactPreferences() {
   return (
     <SettingsPanel title="Who can contact you">
       {settings ? (
-        <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+        <div className="grid gap-4 p-4 sm:p-5">
           <Label className="grid gap-2">Connection requests
             <Select value={settings.connectionRequests} disabled={update.isLoading}
               onChange={(event) => void save({ connectionRequests: event.target.value === "nobody" ? "nobody" : "everyone" })}>
@@ -87,7 +100,7 @@ export function ContactPreferences() {
               <option value="connections">Connections</option><option value="nobody">Nobody</option>
             </Select>
           </Label>
-          {update.isError && <p role="alert" className="text-sm text-danger-ink sm:col-span-2">Could not save contact settings.</p>}
+          {update.isError && <p role="alert" className="text-sm text-danger-ink">Could not save contact settings.</p>}
         </div>
       ) : <p role={isError ? "alert" : "status"} className="p-4 text-sm text-ink-muted">
         {isError ? "Could not load contact settings." : "Loading contact settings..."}</p>}

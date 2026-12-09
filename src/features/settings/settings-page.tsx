@@ -21,12 +21,11 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthSession, useLogout } from "@/features/auth/api";
 import { DeleteAccountPanel } from "@/features/settings/delete-account-panel";
-import { ContactPreferences, NotificationPreferencesPanel } from "@/features/settings/communication-settings";
+import { NotificationPreferencesPanel } from "@/features/settings/communication-settings";
 import { DeviceSessions } from "@/features/settings/device-sessions";
 import { AccountSignIns } from "@/features/settings/account-sign-ins";
 import { AccountOAuthResult } from "@/features/auth/account-oauth-result";
 import { AppearanceSettings } from "@/features/settings/appearance-settings";
-import { HomePrivacySettings } from "@/features/settings/home-privacy-settings";
 import {
   CharacterSettings,
   ToliSettings,
@@ -48,6 +47,7 @@ import {
   type SettingsUpdateInput,
 } from "@/rtk/settings/settings-api";
 import type { AppDispatch } from "@/store/store";
+import "./settings-page.css";
 
 const sections = [
   {
@@ -59,7 +59,7 @@ const sections = [
   {
     id: "character",
     label: "Character & Home",
-    description: "Character, wardrobe, lobby display, and Home privacy",
+    description: "Wardrobe, lobby display, and Home privacy",
     icon: Sparkles,
   },
   {
@@ -69,7 +69,7 @@ const sections = [
     icon: UsersRound,
   },
   {
-    id: "notifications", label: "Notifications", description: "Alerts, quiet hours, and muted rooms", icon: Bell,
+    id: "notifications", label: "Notifications", description: "Alerts and quiet hours", icon: Bell,
   },
   {
     id: "privacy",
@@ -124,84 +124,88 @@ function AccountSettings() {
   }
 
   return (
-    <div className="grid gap-5">
-      <SettingsPanel title="Your account">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-4 sm:px-5">
-          {user && <ProfileAvatar user={user} size={48} fallback="initial" />}
-          <div className="min-w-0 flex-1">
-            <p className="wrap-anywhere font-semibold">{user?.displayName}</p>
+    <div className="settings-columns">
+      <div className="settings-stack">
+        <SettingsPanel title="Your account">
+          <div className="settings-account-identity flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
+            {user && <ProfileAvatar user={user} size={52} fallback="initial" />}
+            <div className="min-w-0 flex-1">
+              <p className="wrap-anywhere text-lg font-semibold tracking-tight">{user?.displayName}</p>
+              {user?.publicUserId && (
+                <p className="wrap-anywhere text-xs text-ink-muted">
+                  HiRotoli ID{" "}
+                  <span className="font-medium text-ink">
+                    {user.publicUserId}
+                  </span>
+                </p>
+              )}
+            </div>
             {user?.publicUserId && (
-              <p className="wrap-anywhere text-xs text-ink-muted">
-                HiRotoli ID{" "}
-                <span className="font-medium text-ink">
-                  {user.publicUserId}
-                </span>
+              <Button
+                type="button"
+                variant="outline"
+                className="settings-action"
+                onClick={() => void copyId()}
+              >
+                {copyState === "copied" ? (
+                  <Check className="size-4" aria-hidden />
+                ) : (
+                  <Copy className="size-4" aria-hidden />
+                )}
+                {copyState === "copied" ? "Copied" : "Copy ID"}
+              </Button>
+            )}
+            {copyState === "error" && (
+              <p role="alert" className="w-full text-xs text-danger-ink">
+                Couldn’t copy the ID. You can select it above.
               </p>
             )}
+            {copyState === "copied" && (
+              <span role="status" className="sr-only">
+                HiRotoli ID copied
+              </span>
+            )}
           </div>
-          {user?.publicUserId && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+            <div>
+              <p className="text-sm font-semibold">Public profile</p>
+              <p className="text-xs leading-5 text-ink-muted">
+                Update your name, profile photo, and bio.
+              </p>
+            </div>
+            <Button asChild variant="outline" className="settings-action">
+              <Link to="/profile">
+                Edit profile <ChevronRight className="size-4" aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        </SettingsPanel>
+        <AccountSignIns />
+      </div>
+      <div className="settings-stack">
+        <DeviceSessions />
+        <SettingsPanel
+          title="Current browser"
+          description="Sign out of this HiRotoli account on this browser."
+        >
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-4 sm:px-5">
+            <p className="text-sm font-semibold">Sign-in method</p>
+            <p className="text-sm text-ink-muted">{providerLabel}</p>
+          </div>
+          <div className="p-4 sm:px-5">
             <Button
+              ref={signOutButton}
               type="button"
               variant="outline"
-              className="settings-action"
-              onClick={() => void copyId()}
+              className="settings-action text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+              onClick={() => setConfirming(true)}
             >
-              {copyState === "copied" ? (
-                <Check className="size-4" aria-hidden />
-              ) : (
-                <Copy className="size-4" aria-hidden />
-              )}
-              {copyState === "copied" ? "Copied" : "Copy ID"}
+              <LogOut className="size-4" aria-hidden /> Sign out
             </Button>
-          )}
-          {copyState === "error" && (
-            <p role="alert" className="w-full text-xs text-danger-ink">
-              Couldn’t copy the ID. You can select it above.
-            </p>
-          )}
-          {copyState === "copied" && (
-            <span role="status" className="sr-only">
-              HiRotoli ID copied
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
-          <div>
-            <p className="text-sm font-semibold">Public profile</p>
-            <p className="text-xs leading-5 text-ink-muted">
-              Update your name, profile photo, and bio.
-            </p>
           </div>
-          <Button asChild variant="outline" className="settings-action">
-            <Link to="/profile">
-              Edit profile <ChevronRight className="size-4" aria-hidden />
-            </Link>
-          </Button>
-        </div>
-      </SettingsPanel>
-      <AccountSignIns />
-      <SettingsPanel
-        title="Session"
-        description="Sign out of this HiRotoli account on this browser."
-      >
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-4 sm:px-5">
-          <p className="text-sm font-semibold">Sign-in method</p>
-          <p className="text-sm text-ink-muted">{providerLabel}</p>
-        </div>
-        <div className="p-4 sm:px-5">
-          <Button
-            ref={signOutButton}
-            type="button"
-            variant="outline"
-            className="settings-action text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
-            onClick={() => setConfirming(true)}
-          >
-            <LogOut className="size-4" aria-hidden /> Sign out
-          </Button>
-        </div>
-      </SettingsPanel>
-      <DeviceSessions />
-      <DeleteAccountPanel />
+        </SettingsPanel>
+        <div className="settings-danger-panel"><DeleteAccountPanel /></div>
+      </div>
       <ConfirmDialog
         open={confirming}
         onOpenChange={(open) => {
@@ -232,6 +236,7 @@ export function SettingsPage() {
     ({ id }) => id === search.get("section"),
   );
   const section = requestedSection ?? sections[0];
+  const SectionIcon = section.icon;
   const [appearanceDraft, setAppearanceDraft] = useState<Partial<ThemeState>>(
     {},
   );
@@ -352,15 +357,14 @@ export function SettingsPage() {
 
   return (
     <div className="lg:h-full lg:overflow-hidden">
-      <div className="mx-auto max-w-[66rem] px-4 pb-7 pt-5 sm:px-7 md:pt-8 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:px-8 lg:pb-0">
+      <div className="settings-page mx-auto px-4 pb-7 pt-4 sm:px-6 md:pt-5 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:pb-0">
         <header
           className={cn(
-            "workspace-heading mb-5 shrink-0 md:mb-6",
+            "workspace-heading mb-4 shrink-0 md:mb-5",
             requestedSection && loggedIn && settings && "max-md:sr-only",
           )}
         >
           <h1>Settings</h1>
-          <p>Manage your preferences and account.</p>
         </header>
         {authQuery.isLoading ||
         (loggedIn && settingsQuery.isLoading && !settings) ? (
@@ -401,7 +405,7 @@ export function SettingsPage() {
             </div>
           </SettingsPanel>
         ) : (
-          <div className="grid min-w-0 gap-x-5 gap-y-4 md:grid-cols-[11.5rem_minmax(0,1fr)] md:gap-x-6 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-8 lg:gap-y-0 lg:pb-3">
+          <div className="grid min-w-0 gap-x-5 gap-y-4 md:grid-cols-[11.5rem_minmax(0,1fr)] md:gap-x-6 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-y-0 lg:pb-3">
             <nav
               aria-label="Settings categories"
               className={cn(
@@ -420,7 +424,7 @@ export function SettingsPage() {
                 !requestedSection && "max-md:hidden",
               )}
             >
-              <div className="sticky top-0 z-10 -mx-4 mb-2 border-b border-line bg-background px-4 sm:-mx-7 sm:px-7 md:hidden">
+              <div className="sticky top-0 z-10 -mx-4 mb-2 border-b border-line bg-background px-4 sm:-mx-6 sm:px-6 md:hidden">
                 <Link
                   to="/settings"
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-ink-muted hover:text-ink"
@@ -428,25 +432,26 @@ export function SettingsPage() {
                   <ArrowLeft className="size-4" aria-hidden /> All settings
                 </Link>
               </div>
-              <header className="mb-4 shrink-0 md:mb-5 lg:border-b lg:border-line lg:pb-4">
-                <h2
-                  id="settings-section-title"
-                  ref={sectionHeadingRef}
-                  tabIndex={-1}
-                  className="text-xl font-semibold tracking-tight md:text-2xl"
-                >
-                  {section.label}
-                </h2>
-                <p className="mt-1 text-sm text-ink-muted">
-                  {section.description}
-                </p>
+              <header className="settings-section-heading mb-4 shrink-0">
+                <span className="settings-section-icon" aria-hidden><SectionIcon className="size-5" /></span>
+                <div className="min-w-0">
+                  <h2
+                    id="settings-section-title"
+                    ref={sectionHeadingRef}
+                    tabIndex={-1}
+                    className="text-xl font-semibold tracking-tight md:text-2xl"
+                  >
+                    {section.label}
+                  </h2>
+                  <p className="mt-0.5 text-sm text-ink-muted">{section.description}</p>
+                </div>
               </header>
               <div
                 ref={scrollRef}
                 role="region"
                 aria-labelledby="settings-section-title"
                 tabIndex={0}
-                className="sidebar-scrollbar min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink lg:-mr-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:scroll-py-4 lg:pb-3 lg:pr-2 lg:[scrollbar-gutter:stable]"
+                className="settings-content sidebar-scrollbar min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink lg:-mr-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:scroll-py-4 lg:pb-3 lg:pr-2 lg:[scrollbar-gutter:stable]"
               >
                 {section.id === "appearance" && (
                   <AppearanceSettings
@@ -456,12 +461,10 @@ export function SettingsPage() {
                   />
                 )}
                 {section.id === "character" && authQuery.data && (
-                  <div className="grid gap-5">
-                    <CharacterSettings userId={authQuery.data.user.id} />
-                    <HomePrivacySettings
-                      publicUserId={authQuery.data.user.publicUserId ?? undefined}
-                    />
-                  </div>
+                  <CharacterSettings
+                    userId={authQuery.data.user.id}
+                    publicUserId={authQuery.data.user.publicUserId ?? undefined}
+                  />
                 )}
                 <ToliSettings active={section.id === "toli"} />
                 {section.id === "privacy" && (
@@ -472,14 +475,13 @@ export function SettingsPage() {
                   />
                 )}
                 {section.id === "notifications" && <NotificationPreferencesPanel />}
-                {section.id === "privacy" && <ContactPreferences />}
                 {section.id === "account" && <AccountSettings />}
               </div>
             </div>
 
             {(dirty || feedback !== "idle") && (
               <div className="sticky bottom-2 z-10 md:col-start-2 lg:static lg:mt-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line-strong bg-surface p-3 shadow-sm">
+                <div className="settings-savebar flex flex-wrap items-center justify-between gap-2">
                   <p
                     role={feedback === "error" ? "alert" : "status"}
                     className={cn(
