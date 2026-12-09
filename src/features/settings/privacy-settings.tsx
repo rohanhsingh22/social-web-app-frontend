@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { HomeInviteAudience } from "@/components/home/home-invite-audience";
 import { HirotoliId } from "@/components/common/hirotoli-id";
 import { ProfileAvatar } from "@/components/common/user-profile-menu";
 import { Button } from "@/components/ui/button";
@@ -13,8 +12,7 @@ import {
   useUnblockUserMutation,
   type BlockedEntry,
 } from "@/rtk/safety/safety-api";
-import { useHomePrivacyQuery, useUpdateHomePrivacyMutation } from "@/rtk/home/home-api";
-import { useSettingsQuery, useUpdateSettingsMutation, type ProfileVisibility } from "@/rtk/settings/settings-api";
+import { isProfileFieldVisible, useSettingsQuery, useUpdateSettingsMutation, type ProfileVisibility } from "@/rtk/settings/settings-api";
 
 const VISIBILITY_FIELDS = [
   { key: "status", title: "Status", description: "Your temporary profile status." },
@@ -22,7 +20,7 @@ const VISIBILITY_FIELDS = [
   {
     key: "avatar",
     title: "Profile photo",
-    description: "Your login photo or Toli avatar.",
+    description: "Controls who can see your profile photo and whether your 3D character is visible in Home visits.",
   },
   {
     key: "bio",
@@ -163,9 +161,7 @@ export function PrivacySettings({
   onChange: (values: ProfileVisibility) => void;
   disabled: boolean;
 }) {
-  const home = useHomePrivacyQuery();
   const settings = useSettingsQuery();
-  const [saveHome, homeSave] = useUpdateHomePrivacyMutation();
   const [saveSettings, settingsSave] = useUpdateSettingsMutation();
 
   function hideOptionalDetails() {
@@ -188,7 +184,7 @@ export function PrivacySettings({
               className="settings-action"
               disabled={disabled}
               onClick={hideOptionalDetails}
-            >
+              >
               Hide optional details
             </Button>
           </div>
@@ -220,7 +216,7 @@ export function PrivacySettings({
                   id={`visibility-switch-${key}`}
                   aria-labelledby={`visibility-${key}`}
                   aria-describedby={`visibility-description-${key}`}
-                  checked={visibility[key] ?? !["birthday", "age", "gender", "country", "state", "city", "mutualConnections"].includes(key)}
+                  checked={isProfileFieldVisible(visibility, key)}
                   disabled={disabled}
                   onCheckedChange={(value) => onChange({ [key]: value })}
                 />
@@ -228,28 +224,6 @@ export function PrivacySettings({
             </div>
           ))}
         </div>
-      </SettingsPanel>
-      <SettingsPanel title="Home privacy" description="Choose who can see your Home status and send invitations.">
-        {home.data ? (
-          <>
-            <label className="flex min-h-11 items-center justify-between gap-4 border-b border-line px-3 py-2 text-sm font-medium">
-              Hide my online status in Home
-              <Switch
-                checked={home.data.hideHomeOnline}
-                disabled={homeSave.isLoading}
-                onCheckedChange={(hideHomeOnline) => void saveHome({ hideHomeOnline })}
-              />
-            </label>
-            <HomeInviteAudience
-              privacy={home.data}
-              disabled={homeSave.isLoading}
-              onChange={(next) => void saveHome(next)}
-            />
-          </>
-        ) : home.isError ? (
-          <Button variant="ghost" onClick={() => void home.refetch()}>Retry loading Home privacy</Button>
-        ) : <p className="p-3 text-sm text-ink-muted" role="status">Loading Home privacy…</p>}
-        {homeSave.isError && <p role="alert" className="px-3 pb-3 text-sm text-danger-ink">Couldn't save your Home privacy change. Try again.</p>}
       </SettingsPanel>
       <SettingsPanel
         title="Profile visits"

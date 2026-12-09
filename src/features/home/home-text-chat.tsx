@@ -52,7 +52,7 @@ export function SoloHomeChatNotice() {
   );
 }
 
-export function HomeTextChat(props: ChatProps) {
+export function HomeTextChat({ sidebarExpanded, ...props }: ChatProps & { sidebarExpanded: boolean }) {
   const desktop = useSyncExternalStore(subscribeToDesktop, desktopChatMatches, () => false);
   const [open, setOpen] = useHomeSidebarPreference(props.userId, "mobileChatOpen");
   const [desktopOpen, setDesktopOpen] = useHomeSidebarPreference(props.userId, "desktopChatOpen");
@@ -142,7 +142,7 @@ export function HomeTextChat(props: ChatProps) {
 
   return (
     <div className="home-sidebar-card">
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={sidebarExpanded && open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
           <Button type="button" variant="plain" size="none" className="home-sidebar-disclosure flex min-h-14 w-full items-center gap-2.5 px-3 py-2 text-left text-sm font-semibold focus-visible:-outline-offset-2">
             <HomeChatIcon />

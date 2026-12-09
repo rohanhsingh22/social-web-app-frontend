@@ -1,10 +1,8 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   ArrowDown,
   AudioLines,
-  House,
-  Lightbulb,
   LogIn,
   MessageCircle,
   SendHorizonal,
@@ -578,17 +576,11 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
   return (
     <>
-      <div
-        className={cn(
-          "channel-chat-workspace chat-background grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-clip",
-          rosterScope && "xl:grid-cols-[17.5rem_minmax(0,1fr)]",
-          !isToliRoute && !isMembershipRoute && "xl:grid-cols-[minmax(0,1fr)_16rem]",
-        )}
-      >
+      <div className="channel-chat-workspace chat-background flex h-full min-h-0 overflow-clip">
         {rosterScope && (
           <aside
             aria-labelledby="channel-members-heading"
-            className="channel-chat-roster hidden min-h-0 flex-col overflow-clip border-r xl:flex"
+            className="channel-chat-roster hidden w-[17.5rem] shrink-0 flex-col overflow-clip border-r xl:flex"
           >
             <div className="channel-chat-header flex shrink-0 items-center gap-2.5 border-b px-4">
               <Users className="size-4 text-ink-subtle" aria-hidden />
@@ -604,7 +596,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
             </div>
           </aside>
         )}
-        <section className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-clip">
+        <section className="grid min-h-0 min-w-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto] overflow-clip">
           <header
             className={cn(
               CHAT_GUTTER,
@@ -969,41 +961,6 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
             </div>
           </footer>
         </section>
-
-        {!isToliRoute && !isMembershipRoute && (
-          <aside
-            aria-label="Channel overview"
-            className="channel-chat-roster channel-chat-scroll chat-scrollbar hidden min-h-0 border-l xl:block"
-          >
-            <div className="channel-chat-header sticky top-0 z-10 flex items-center gap-2.5 border-b px-4">
-              <AudioLines className="size-4 text-brand-ink" aria-hidden />
-              <h2 className="text-sm font-bold text-ink">Channel overview</h2>
-            </div>
-            <div className="space-y-6 p-4">
-              {activeChannel && (
-                <section className="rounded-xl border border-line bg-surface p-3.5">
-                  <h3 className="text-sm font-semibold text-ink">Public text room</h3>
-                  <p className="mt-1.5 text-sm text-ink-muted">
-                    {isLoggedIn
-                      ? "Anyone can read this room. Signed-in members can join the conversation."
-                      : "You’re browsing as a guest. Sign in to send messages."}
-                  </p>
-                </section>
-              )}
-              <section>
-                <h3 className="px-1 pb-2 text-sm font-semibold text-ink">Around HiRotoli</h3>
-                <Link to="/home" className="broadcast-discovery-link">
-                  <House size={17} aria-hidden />
-                  <span><strong>Home</strong><small>Meet friends in 3D</small></span>
-                </Link>
-                <Link to="/thoughts" className="broadcast-discovery-link">
-                  <Lightbulb size={17} aria-hidden />
-                  <span><strong>Thoughts</strong><small>Read and share short posts</small></span>
-                </Link>
-              </section>
-            </div>
-          </aside>
-        )}
       </div>
 
       <ReportDialog

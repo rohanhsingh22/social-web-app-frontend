@@ -112,8 +112,8 @@ export function useConnections() {
   return useConnectionsQuery(undefined, LIVE_QUERY_OPTIONS);
 }
 
-export function useReceivedRequests() {
-  return useReceivedRequestsQuery(undefined, LIVE_QUERY_OPTIONS);
+export function useReceivedRequests(enabled = true) {
+  return useReceivedRequestsQuery(undefined, { ...LIVE_QUERY_OPTIONS, skip: !enabled });
 }
 
 export function useSentRequests() {

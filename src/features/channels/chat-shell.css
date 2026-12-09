@@ -58,34 +58,6 @@
   background: var(--brand-soft);
 }
 
-.broadcast-discovery-link {
-  display: flex;
-  min-height: 3.25rem;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.65rem;
-  border-radius: 0.6rem;
-  color: var(--brand-ink);
-  transition: background-color 160ms ease;
-}
-
-.broadcast-discovery-link:hover,
-.broadcast-discovery-link:focus-visible {
-  background: var(--surface-hover);
-}
-
-.broadcast-discovery-link strong,
-.broadcast-discovery-link small {
-  display: block;
-  color: var(--ink);
-  font-size: 0.875rem;
-}
-
-.broadcast-discovery-link small {
-  color: var(--ink-muted);
-  font-size: 0.75rem;
-}
-
 .channel-chat-date::before,
 .channel-chat-date::after {
   flex: 1;

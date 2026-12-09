@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useState, type ReactElement, type ReactNode, type Ref } from "react";
-import { Gift, UserRound } from "lucide-react";
+import { Gift, House, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { HirotoliId } from "@/components/common/hirotoli-id";
 import {
@@ -102,6 +102,17 @@ export function UserProfileMenu({
               <Link to={profilePath}>
                 <UserRound className="size-3.5 text-ink-muted" aria-hidden />
                 Visit profile
+              </Link>
+            </DropdownMenuItem>
+          )}
+          {publicUserId && profilePath && profilePath !== "/profile" && (
+            <DropdownMenuItem
+              asChild
+              className="min-h-8 cursor-pointer py-1.5 text-xs pointer-coarse:min-h-11"
+            >
+              <Link to={`/home/${encodeURIComponent(publicUserId)}`}>
+                <House className="size-3.5 text-ink-muted" aria-hidden />
+                Visit Home
               </Link>
             </DropdownMenuItem>
           )}

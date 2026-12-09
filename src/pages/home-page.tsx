@@ -8,7 +8,7 @@ import {
   type SetStateAction,
 } from "react";
 import { Link } from "react-router-dom";
-import { DoorOpen, Shirt } from "lucide-react";
+import { DoorOpen, PanelRightClose, PanelRightOpen, Shirt } from "lucide-react";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { HomeTextChat, SoloHomeChatNotice } from "@/features/home/home-text-chat";
 import { HomeConnectionsPanel } from "@/components/home/home-connections-panel";
@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { useAuthSession } from "@/features/auth/api";
 import { useHome } from "@/features/home/use-home";
 import { getHomeErrorCode } from "@/features/home/use-home-actions";
+import { useHomeSidebarPreference } from "@/features/home/use-home-sidebar-preference";
 import {
   useHomeWorldQuery,
   useMyCharacterQuery,
@@ -110,6 +111,9 @@ export default function HomePage({ active }: { active: boolean }) {
   const isLoggedIn = Boolean(authQuery.data);
   const profile = authQuery.data?.profile;
   const userId = authQuery.data?.user.id;
+  const [sidebarExpanded, setSidebarExpanded] = useHomeSidebarPreference(userId ?? "", "sidebarExpanded");
+  const sidebarLabel = sidebarExpanded ? "Collapse Home sidebar" : "Expand Home sidebar";
+  const SidebarIcon = sidebarExpanded ? PanelRightClose : PanelRightOpen;
   const display = useHomeDisplayPreferences(userId);
   const homeQuery = useHome();
   const { refetch: refetchHome } = homeQuery;
@@ -184,6 +188,7 @@ export default function HomePage({ active }: { active: boolean }) {
       aria-labelledby="home-title"
       data-social={homeReady || undefined}
       data-shared={Boolean(home) || undefined}
+      data-sidebar-expanded={sidebarExpanded}
     >
       <div className="home-lobby-stage" style={{ background: fallbackBackground }}>
         {sky?.kind === "image" && (
@@ -225,12 +230,27 @@ export default function HomePage({ active }: { active: boolean }) {
             )}
           </div>
           {homeReady && (
-            <Button asChild variant="plain" size="none" className="home-lobby-customize">
-              <Link to="/settings?section=character" aria-label="Customize character">
-                <Shirt size={16} aria-hidden />
-                Customize
-              </Link>
-            </Button>
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <Button asChild variant="plain" size="none" className="home-lobby-customize">
+                <Link to="/settings?section=character" aria-label="Customize character">
+                  <Shirt size={14} aria-hidden />
+                  <span className="hidden min-[28rem]:inline">Customize</span>
+                </Link>
+              </Button>
+              <Button
+                type="button"
+                variant="plain"
+                size="none"
+                className="home-lobby-customize home-lobby-sidebar-toggle"
+                aria-label={sidebarLabel}
+                title={sidebarLabel}
+                aria-controls="home-lobby-sidebar"
+                aria-expanded={sidebarExpanded}
+                onClick={() => setSidebarExpanded(!sidebarExpanded)}
+              >
+                <SidebarIcon size={14} aria-hidden />
+              </Button>
+            </div>
           )}
         </header>
 
@@ -277,12 +297,12 @@ export default function HomePage({ active }: { active: boolean }) {
         )}
       </div>
       {homeReady && userId && (
-        <aside aria-label="Home sidebar" className="home-lobby-sidebar">
+        <aside id="home-lobby-sidebar" aria-label="Home sidebar" className="home-lobby-sidebar" hidden={!sidebarExpanded}>
           <div className="home-lobby-social sidebar-scrollbar">
             <HomeConnectionsPanel key={userId} userId={userId} hasHome={Boolean(home)} />
           </div>
           {active && (home
-            ? <HomeTextChat key={home.id + userId} homeId={home.id} userId={userId} />
+            ? <HomeTextChat key={home.id + userId} homeId={home.id} userId={userId} sidebarExpanded={sidebarExpanded} />
             : <SoloHomeChatNotice />)}
         </aside>
       )}

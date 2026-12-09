@@ -1,6 +1,7 @@
 import { baseApi } from "@/rtk/base-api";
 
 export type ThemePreference = "light" | "dark" | "system";
+export type HomeVisitAudience = "off" | "connections" | "signed_in";
 
 export type ProfileVisibility = {
   avatar?: boolean;
@@ -16,6 +17,20 @@ export type ProfileVisibility = {
   status?: boolean;
   mutualConnections?: boolean;
 };
+
+const privateByDefault = new Set<keyof ProfileVisibility>([
+  "birthday",
+  "age",
+  "gender",
+  "country",
+  "state",
+  "city",
+  "mutualConnections",
+]);
+
+export function isProfileFieldVisible(visibility: ProfileVisibility | undefined, field: keyof ProfileVisibility) {
+  return visibility?.[field] ?? !privateByDefault.has(field);
+}
 
 export type NotificationPreferences = {
   directMessages?: boolean;
@@ -35,6 +50,8 @@ export type UserSettings = {
   accentColor: string;
   profileVisibility: ProfileVisibility;
   shareProfileVisits: boolean;
+  homeVisitAudience: HomeVisitAudience;
+  showGiftTotals: boolean;
   notifications: NotificationPreferences;
   connectionRequests: "everyone" | "nobody";
   directMessages: "connections" | "nobody";
@@ -45,6 +62,7 @@ export type SettingsUpdateInput = {
   accentColor?: string;
   profileVisibility?: Partial<ProfileVisibility>;
   shareProfileVisits?: boolean;
+  homeVisitAudience?: HomeVisitAudience;
   notifications?: Omit<NotificationPreferences, "mutedChannelIds">;
   connectionRequests?: UserSettings["connectionRequests"];
   directMessages?: UserSettings["directMessages"];
@@ -59,6 +77,10 @@ function normalizeSettings(response: unknown): UserSettings {
     accentColor: (settings.accentColor as string) ?? "blue",
     profileVisibility: (settings.profileVisibility as ProfileVisibility) ?? {},
     shareProfileVisits: settings.shareProfileVisits === true,
+    homeVisitAudience: settings.homeVisitAudience === "connections" || settings.homeVisitAudience === "signed_in"
+      ? settings.homeVisitAudience
+      : "off",
+    showGiftTotals: settings.showGiftTotals === true,
     notifications: (settings.notifications as NotificationPreferences) ?? {},
     connectionRequests: settings.connectionRequests === "nobody" ? "nobody" : "everyone",
     directMessages: settings.directMessages === "nobody" ? "nobody" : "connections",

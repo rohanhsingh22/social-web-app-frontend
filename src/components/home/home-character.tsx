@@ -54,7 +54,7 @@ function HomeCharacter({
   arriving: boolean;
   leaving: boolean;
   accent: string;
-  onToggle: (userId: string) => void;
+  onToggle?: (userId: string) => void;
   onLabelTarget: (userId: string, target: HTMLDivElement | null) => void;
   onLoadFailure?: () => void;
   onExit: (userId: string) => void;
@@ -131,10 +131,10 @@ function HomeCharacter({
       ref={slot}
       position={initialSlot.current.position}
       scale={initialSlot.current.scale}
-      onClick={(event) => {
+      onClick={onToggle && ((event) => {
         event.stopPropagation();
         if (!leaving) onToggle(member.userId);
-      }}
+      })}
     >
       <mesh
         ref={pulse}

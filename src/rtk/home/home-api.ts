@@ -2,6 +2,7 @@ import { skipToken } from "@reduxjs/toolkit/query";
 import { baseApi } from "@/rtk/base-api";
 import {
   normalizeHomeConnections,
+  normalizeCharacterConfig,
   normalizeHomeInvitation,
   normalizeHomeJoinRequest,
   normalizeHomeState,
@@ -9,16 +10,37 @@ import {
   normalizeLeaveHomeResult,
 } from "@/lib/normalizers";
 import type {
+  CharacterConfig,
   HomeClientEvent,
   HomeConnection,
   HomeInvitation,
   HomeJoinRequest,
+  HomeMemberCharacter,
   HomePrivacy,
   HomeState,
   HomeVoiceToken,
   LeaveHomeResult,
   ProfilePicture,
+  ToliRef,
 } from "@/types/domain";
+
+type HomeVisit = {
+  publicUserId: string;
+  displayName: string;
+  bio: string | null;
+  ageGroup: string | null;
+  region: string | null;
+  primaryLanguage: string | null;
+  toli: ToliRef | null;
+  profilePicture: ProfilePicture;
+  characterVisible: boolean;
+  character: HomeMemberCharacter | null;
+  characterConfig: CharacterConfig | null;
+  statusText: string | null;
+  statusExpiresAt: string | null;
+  appreciationPoints?: number | null;
+  thoughts: { id: string; body: string; likeCount: number; pinned: boolean }[];
+};
 
 export type HomeChatMessage = {
   reaction?: import("@/types/domain").ChatReaction;
@@ -66,6 +88,18 @@ function normalizeHomePrivacy(response: unknown): HomePrivacy {
 
 export const homeApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    homeVisit: builder.query<HomeVisit, string>({
+      query: (publicUserId) => ({
+        url: "/home/visits/" + encodeURIComponent(publicUserId),
+        cache: "no-store",
+      }),
+      transformResponse: ({ data }: { data: Omit<HomeVisit, "characterConfig"> & { characterConfig: unknown } }) => ({
+        ...data,
+        characterConfig: data.characterConfig ? normalizeCharacterConfig(data.characterConfig) : null,
+      }),
+      keepUnusedDataFor: 0,
+      providesTags: ["Blocks", "Connections", "Profile", "Settings", "Characters", "Thoughts", "Thought", "GiftProfile"],
+    }),
     homeState: builder.query<HomeState | null, void>({
       query: () => "/home",
       transformResponse: (response: unknown) => normalizeHomeState(response),
@@ -244,6 +278,7 @@ export const homeApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useHomeVisitQuery,
   useHomeChatInfiniteQuery,
   useSendHomeChatMessageMutation,
   useHomeStateQuery,

@@ -9,6 +9,7 @@ import {
   CircleUserRound,
   Copy,
   Gift,
+  House,
   LockKeyhole,
   Languages,
   MapPin,
@@ -211,6 +212,11 @@ function ProfileIdentity({
         id && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <ProfileActions key={id} publicUserId={id} username={profile.username} />
+            <Button asChild size="sm" variant="outline" className={PROFILE_ACTION}>
+              <Link to={`/home/${encodeURIComponent(id)}`}>
+                <House className="size-3.5" aria-hidden /> Visit Home
+              </Link>
+            </Button>
             <ShareProfileButton publicUserId={id} />
           </div>
         )

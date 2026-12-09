@@ -190,6 +190,7 @@ export function HomeCharacterScene({
   worldTheme,
   accentColor,
   display,
+  showcaseFallback,
 }: {
   active: boolean;
   members: HomeMember[];
@@ -198,7 +199,9 @@ export function HomeCharacterScene({
   worldTheme?: HomeWorldTheme;
   accentColor?: string;
   display: HomeDisplayPreferences;
+  showcaseFallback?: ReactNode;
 }) {
+  const showcase = showcaseFallback !== undefined;
   const compact = useCompactStage();
   // Duplicate identities collapse React keys and stack models at one slot.
   // The backend guarantees uniqueness; this keeps a corrupt payload from
@@ -258,9 +261,9 @@ export function HomeCharacterScene({
   });
   const report = useCallback(
     (event: HomeRenderEvent) => {
-      if (isAuthenticated) void recordEvent(event);
+      if (isAuthenticated && !showcase) void recordEvent(event);
     },
-    [isAuthenticated, recordEvent],
+    [isAuthenticated, recordEvent, showcase],
   );
   useEffect(() => {
     if (!webgl) report("render.webgl_unavailable");
@@ -288,7 +291,7 @@ export function HomeCharacterScene({
     [],
   );
 
-  const fallback = (
+  const fallback = showcase ? showcaseFallback : (
     <HomeStageFallback
       members={uniqueMembers}
       speaking={speaking}
@@ -332,7 +335,7 @@ export function HomeCharacterScene({
                 expanded={expandedUserId === member.userId}
                 accent={accent}
                 animate={animate}
-                onToggle={toggleMember}
+                onToggle={showcase ? undefined : toggleMember}
                 onLabelTarget={setLabelTarget}
                 onLoadFailure={() => report("render.model_failed")}
                 onExit={removeExitedCharacter}
@@ -353,9 +356,9 @@ export function HomeCharacterScene({
         {uniqueMembers.length > 0 && labelTargets.size === 0 && (
           <HomeCharacterLoading />
         )}
-        {active && <HomeAmbientAudio theme={theme} />}
+        {active && !showcase && <HomeAmbientAudio theme={theme} />}
         {/* The scene supplies the anchors. The labels keep the app's router and store. */}
-        {uniqueMembers.map((member) => {
+        {!showcase && uniqueMembers.map((member) => {
           const target = labelTargets.get(member.userId);
           if (!target) return null;
           return createPortal(

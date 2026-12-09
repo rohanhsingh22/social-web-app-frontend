@@ -14,6 +14,7 @@ const ThoughtThreadPage = lazy(() => import("@/pages/thought-thread-page"));
 const ConnectionsPage = lazy(() => import("@/pages/connections-page"));
 const SettingsPage = lazy(() => import("@/pages/settings-page"));
 const ProfilePage = lazy(() => import("@/pages/profile-page"));
+const HomeVisitPage = lazy(() => import("@/pages/home-visit-page"));
 const OnboardingPage = lazy(() => import("@/pages/onboarding-page"));
 const YourDataPage = lazy(() => import("@/pages/your-data-page"));
 
@@ -23,6 +24,7 @@ export function AppRoutes() {
       <Route element={<AppShell />}>
         <Route path="/" element={<ChatPage />} />
         <Route path="/home" element={null} />
+        <Route path="/home/:publicUserId" element={<HomeVisitPage />} />
         <Route path="/thoughts" element={<ThoughtsPage />} />
         <Route path="/thoughts/:id" element={<ThoughtThreadPage />} />
         <Route path="/messages" element={<MessagesPage />} />

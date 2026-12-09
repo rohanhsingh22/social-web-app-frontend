@@ -3,15 +3,18 @@ import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router-dom";
 import { House, Lightbulb, LoaderCircle, LogIn, MessagesSquare, PanelLeftClose, PanelLeftOpen, Settings, UsersRound } from "lucide-react";
 import logoDark from "@/assets/app-logo/hirotoli-dark.webp";
 import logoLight from "@/assets/app-logo/hirotoli-light.webp";
+import { BroadcastDrawer, BroadcastPanel } from "@/components/layout/broadcast-panel";
 import { UserMenu } from "@/components/layout/user-menu";
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useAuthSession } from "@/features/auth/api";
 import { BroadcastSidebar } from "@/features/channels/broadcast-sidebar";
 import { useChannels, useMyAgeChannel, useMyCityChannel } from "@/features/channels/api";
+import { useDmConversations } from "@/features/direct-messages/api";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { useNotificationsSocket } from "@/features/notifications/use-notifications-socket";
 import { useMyToliChannel } from "@/features/toli/api";
+import { useReceivedRequests } from "@/rtk/connections/connections-api";
 import "./app-shell.css";
 
 const HomePage = lazy(() => import("@/pages/home-page"));
@@ -67,6 +70,12 @@ export function AppShell() {
   const channels = channelsQuery.data ?? [];
   const authQuery = useAuthSession();
   const session = authQuery.data;
+  const { currentData: conversations } = useDmConversations(session?.user.id ?? null);
+  const { currentData: receivedRequests } = useReceivedRequests(Boolean(session));
+  const unreadSenders = new Set(
+    conversations?.filter(({ unreadCount }) => unreadCount > 0).map(({ otherUser }) => otherUser.userId),
+  ).size;
+  const pendingRequests = receivedRequests?.length ?? 0;
   const cityQuery = useMyCityChannel(session?.user.id);
   const ageQuery = useMyAgeChannel(session?.user.id);
   const ageChannel = ageQuery.isError ? undefined : ageQuery.currentData ?? undefined;
@@ -168,14 +177,26 @@ export function AppShell() {
       <header className="desktop-toolbar">
         <WorkspaceSwitcher destinations={destinations} channels={channels} toliChannel={toliChannel} cityChannel={cityChannel} ageChannel={ageChannel} />
         <nav className="desktop-dock" aria-label="Main navigation">
-          {workspaces.map(({ href, label, Icon }) => (
-            <NavLink key={href} to={href} aria-label={label} title={label} className="desktop-tab">
-              <Icon size={18} aria-hidden />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+          {workspaces.map(({ href, label, Icon }) => {
+            const count = href === "/messages" ? unreadSenders : href === "/connections" ? pendingRequests : 0;
+            const countLabel = href === "/messages"
+              ? `${count} ${count === 1 ? "person" : "people"} with unread messages`
+              : `${count} pending ${count === 1 ? "request" : "requests"} received`;
+            const tabLabel = count > 0 ? `${label}, ${countLabel}` : label;
+
+            return (
+              <NavLink key={href} to={href} aria-label={tabLabel} title={tabLabel} className="desktop-tab">
+                <span className="relative inline-flex" aria-hidden>
+                  <Icon size={18} />
+                  {count > 0 && <small className="desktop-tab-count">{count > 99 ? "99+" : count}</small>}
+                </span>
+                <span className="desktop-tab-label">{label}</span>
+              </NavLink>
+            );
+          })}
         </nav>
         <nav className="desktop-tools" aria-label="Account and appearance">
+          <BroadcastDrawer />
           <NotificationBell />
           <NavLink to="/settings" title="Settings" aria-label="Settings" className="desktop-tool">
             <Settings size={18} aria-hidden />
@@ -210,30 +231,27 @@ export function AppShell() {
         />
       )}
 
-      <main
-        id="workspace-content"
-        tabIndex={-1}
-        ref={contentRef}
-        inert={mobileSidebarOpen}
-        className="desktop-content sidebar-scrollbar"
-      >
-        {keepHome && (
-          <div
-            className="desktop-home-workspace"
-            data-inactive={!homeActive || undefined}
-            inert={!homeActive}
-          >
-            <Suspense fallback={workspaceLoading}>
-              {authQuery.isLoading ? workspaceLoading : (
-                <HomePage key={homeSessionKey} active={homeActive} />
-              )}
-            </Suspense>
-          </div>
-        )}
-        <Suspense fallback={workspaceLoading}>
-          <Outlet />
-        </Suspense>
-      </main>
+      <div className="desktop-workspace" inert={mobileSidebarOpen}>
+        <main id="workspace-content" tabIndex={-1} ref={contentRef} className="desktop-content sidebar-scrollbar">
+          {keepHome && (
+            <div
+              className="desktop-home-workspace"
+              data-inactive={!homeActive || undefined}
+              inert={!homeActive}
+            >
+              <Suspense fallback={workspaceLoading}>
+                {authQuery.isLoading ? workspaceLoading : (
+                  <HomePage key={homeSessionKey} active={homeActive} />
+                )}
+              </Suspense>
+            </div>
+          )}
+          <Suspense fallback={workspaceLoading}>
+            <Outlet />
+          </Suspense>
+        </main>
+        <BroadcastPanel />
+      </div>
     </div>
   );
 }

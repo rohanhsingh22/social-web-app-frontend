@@ -88,6 +88,11 @@ export function HomeIdentityActions({
           <Link to={profileHref}>Visit profile</Link>
         </Button>
       )}
+      {!state.isSelf && member.publicUserId && state.actions.includes("view-profile") && (
+        <Button asChild size="sm" variant="ghost" className={secondaryActionClass}>
+          <Link to={`/home/${encodeURIComponent(member.publicUserId)}`}>Visit Home</Link>
+        </Button>
+      )}
       {state.actions.includes("add-connection") && (
         <Button
           size="sm"

@@ -26,6 +26,7 @@ import { DeviceSessions } from "@/features/settings/device-sessions";
 import { AccountSignIns } from "@/features/settings/account-sign-ins";
 import { AccountOAuthResult } from "@/features/auth/account-oauth-result";
 import { AppearanceSettings } from "@/features/settings/appearance-settings";
+import { HomePrivacySettings } from "@/features/settings/home-privacy-settings";
 import {
   CharacterSettings,
   ToliSettings,
@@ -39,6 +40,7 @@ import {
 } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import {
+  isProfileFieldVisible,
   settingsApi,
   useSettingsQuery,
   useUpdateSettingsMutation,
@@ -56,8 +58,8 @@ const sections = [
   },
   {
     id: "character",
-    label: "Character",
-    description: "Home character, wardrobe, and lobby display",
+    label: "Character & Home",
+    description: "Character, wardrobe, lobby display, and Home privacy",
     icon: Sparkles,
   },
   {
@@ -249,7 +251,7 @@ export function SettingsPage() {
     Object.entries(visibilityDraft).filter(
       ([key, value]) =>
         value !==
-        (settings?.profileVisibility[key as keyof ProfileVisibility] ?? true),
+        isProfileFieldVisible(settings?.profileVisibility, key as keyof ProfileVisibility),
     ),
   ) as ProfileVisibility;
   const visibilityChanged = Object.keys(changedVisibility).length > 0;
@@ -454,7 +456,12 @@ export function SettingsPage() {
                   />
                 )}
                 {section.id === "character" && authQuery.data && (
-                  <CharacterSettings userId={authQuery.data.user.id} />
+                  <div className="grid gap-5">
+                    <CharacterSettings userId={authQuery.data.user.id} />
+                    <HomePrivacySettings
+                      publicUserId={authQuery.data.user.publicUserId ?? undefined}
+                    />
+                  </div>
                 )}
                 <ToliSettings active={section.id === "toli"} />
                 {section.id === "privacy" && (

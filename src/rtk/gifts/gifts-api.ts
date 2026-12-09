@@ -58,7 +58,7 @@ const giftsApi = baseApi.injectEndpoints({
       }),
       transformResponse: unwrap<{ showGiftTotals: boolean }>,
       invalidatesTags: (_result, error) =>
-        error ? [] : ["GiftWallet", "GiftProfile"],
+        error ? [] : ["GiftWallet", "GiftProfile", "Settings"],
     }),
     sendGift: builder.mutation<
       GiftResult,

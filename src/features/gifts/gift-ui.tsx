@@ -5,12 +5,11 @@ import {
   Coins,
   Gift,
   Heart,
-  ShieldCheck,
   ThumbsUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
+import { Link } from "react-router-dom";
 import {
   Dialog,
   DialogContent,
@@ -23,7 +22,6 @@ import {
   useGiftDashboardQuery,
   useGiftProfileQuery,
   useSendGiftMutation,
-  useSetGiftPrivacyMutation,
 } from "@/rtk/gifts/gifts-api";
 
 function giftError(error: unknown) {
@@ -240,7 +238,6 @@ export function ProfileGifts({
     refetchOnMountOrArgChange: true,
   });
   const [claim, claimState] = useClaimGiftCoinsMutation();
-  const [privacy, privacyState] = useSetGiftPrivacyMutation();
   const [error, setError] = useState("");
   const data = dashboard.currentData;
   const totals = isOwn ? data?.totals : profile.currentData?.totals;
@@ -434,22 +431,11 @@ export function ProfileGifts({
                 </p>
               </div>
             </div>
-            <label className="flex items-center gap-3 p-4">
-              <ShieldCheck
-                className="size-4 shrink-0 text-brand-ink"
-                aria-hidden
-              />
-              <span className="min-w-0 flex-1 text-sm font-medium text-ink">
-                Show gift totals on my profile
-              </span>
-              <Switch
-                checked={data.showGiftTotals}
-                disabled={privacyState.isLoading}
-                onCheckedChange={(checked) =>
-                  void save(() => privacy(checked).unwrap())
-                }
-              />
-            </label>
+            <div className="p-4">
+              <Button asChild size="sm" variant="outline">
+                <Link to="/settings?section=character">Gift visibility settings</Link>
+              </Button>
+            </div>
           </div>
         </>
       )}

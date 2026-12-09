@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 const defaults = {
+  sidebarExpanded: true,
   connectionsExpanded: true,
   privacyExpanded: false,
   desktopChatOpen: false,
