@@ -11,29 +11,7 @@ import {
   useNotifications,
 } from "@/features/notifications/api";
 import type { Notification, PageInfo } from "@/types/domain";
-
-function destinationFor(notification: Notification): string | null {
-  if (notification.type === "new_dm") {
-    const conversationId = notification.metadata?.conversationId;
-    return typeof conversationId === "string" && conversationId
-      ? `/connections/${encodeURIComponent(conversationId)}`
-      : "/messages";
-  }
-  if (notification.type === "gift_received") {
-    const conversationId = notification.metadata?.conversationId;
-    return typeof conversationId === "string" && conversationId
-      ? `/connections/${encodeURIComponent(conversationId)}`
-      : "/profile?section=gifts";
-  }
-  if (notification.type === "channel_mention") {
-    const slug = notification.metadata?.channelSlug;
-    return typeof slug === "string" && slug ? "/channels/" + encodeURIComponent(slug) : null;
-  }
-  if (notification.type === "connection_request") return "/connections";
-  if (notification.type === "connection_accepted")
-    return "/connections?section=connections";
-  return null;
-}
+import { notificationDestination } from "./notification-destination";
 
 export function NotificationInbox({ onNavigate }: { onNavigate: () => void }) {
   const navigate = useNavigate();
@@ -87,7 +65,7 @@ export function NotificationInbox({ onNavigate }: { onNavigate: () => void }) {
 
   async function openNotification(notification: Notification) {
     const { id } = notification;
-    const destination = destinationFor(notification);
+    const destination = notificationDestination(notification);
     if (marking.current.has(id)) return;
 
     if (destination) {
@@ -223,7 +201,7 @@ export function NotificationInbox({ onNavigate }: { onNavigate: () => void }) {
                     unread={isUnread(notification)}
                     today={group.today}
                     onClick={() => void openNotification(notification)}
-                    canNavigate={Boolean(destinationFor(notification))}
+                    canNavigate={Boolean(notificationDestination(notification))}
                   />
                 </li>
               ))}

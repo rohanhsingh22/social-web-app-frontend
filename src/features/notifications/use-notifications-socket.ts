@@ -10,7 +10,11 @@ import type { AppDispatch } from "@/store/store";
 // The backend re-emits fanout events into `user:{id}` rooms; here they just
 // invalidate caches — the queries themselves refetch. Polling on the lists
 // stays as the fallback for dropped sockets.
-export function useNotificationsSocket(enabled: boolean) {
+export function useNotificationsSocket(
+  userId: string | undefined,
+  onBroadcast: (activity: unknown) => void,
+  onNotification: (notification: unknown) => void,
+) {
   const dispatch = useDispatch<AppDispatch>();
   const dispatchRef = useRef(dispatch);
 
@@ -19,7 +23,7 @@ export function useNotificationsSocket(enabled: boolean) {
   }, [dispatch]);
 
   useEffect(() => {
-    if (!enabled) {
+    if (!userId) {
       return;
     }
 
@@ -50,8 +54,12 @@ export function useNotificationsSocket(enabled: boolean) {
       socket.on("connection:changed", refreshConnectionViews);
       socket.io.on("reconnect", refreshConnectionViews);
 
-      socket.on("notification:new", () => {
+      socket.on("notification:new", (payload?: { notification?: unknown }) => {
+        if (!disposed && payload?.notification) onNotification(payload.notification);
         dispatchRef.current(baseApi.util.invalidateTags(["Notifications", "DmConversations", "GiftWallet", "GiftProfile"]));
+      });
+      socket.on("broadcast:activity", (activity: unknown) => {
+        if (!disposed) onBroadcast(activity);
       });
 
       const refreshDmHistory = ({ conversationId }: { conversationId?: string }) => {
@@ -95,5 +103,5 @@ export function useNotificationsSocket(enabled: boolean) {
         socket = null;
       }
     };
-  }, [enabled]);
+  }, [userId, onBroadcast, onNotification]);
 }

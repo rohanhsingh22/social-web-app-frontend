@@ -4,7 +4,7 @@ import type { NotificationsPage } from "@/types/domain";
 
 export const notificationsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    notifications: builder.query<NotificationsPage, { cursor?: string | null }>({
+    notifications: builder.query<NotificationsPage, { cursor?: string | null; viewerId?: string }>({
       query: ({ cursor }) => {
         const params = new URLSearchParams({ limit: "20" });
         if (cursor) {

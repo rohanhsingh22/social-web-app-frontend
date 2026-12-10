@@ -1,16 +1,18 @@
 import { ChevronLeft, ChevronRight, PanelRightOpen, Radio } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import type { BroadcastStream } from "@/features/notifications/use-broadcast-activity";
+import { BroadcastFeed } from "./broadcast-feed";
 import "./broadcast-panel.css";
 
 const broadcastStorageKey = "hirotoli-channel-broadcast-open";
 
-export function BroadcastPanel() {
+export function BroadcastPanel({ stream }: { stream: BroadcastStream }) {
   const [open, setOpen] = useState(() => {
     try {
-      return window.localStorage.getItem(broadcastStorageKey) === "true";
+      return window.localStorage.getItem(broadcastStorageKey) !== "false";
     } catch {
       return false;
     }
@@ -37,14 +39,13 @@ export function BroadcastPanel() {
         aria-labelledby={headingId}
         inert={!open}
         aria-hidden={!open}
-        className="channel-broadcast-panel overflow-clip"
+        className="channel-broadcast-panel flex flex-col overflow-clip"
       >
-        <div className="flex h-[3.875rem] min-w-60 items-center gap-2.5 border-b border-line bg-surface px-3.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink">
-            <Radio className="size-4" aria-hidden />
-          </span>
-          <h2 id={headingId} className="text-sm font-semibold text-ink">Broadcast</h2>
+        <div className="broadcast-panel-header">
+          <h2 id={headingId} className="broadcast-panel-title"><Radio size={18} aria-hidden />Broadcast</h2>
+          {stream.signedIn && <span className="broadcast-live-status">Live feed</span>}
         </div>
+        {open && <BroadcastFeed stream={stream} />}
       </aside>
       <Button
         type="button"
@@ -66,28 +67,34 @@ export function BroadcastPanel() {
   );
 }
 
-export function BroadcastDrawer() {
+export function BroadcastDrawer({ stream }: { stream: BroadcastStream }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => { if (desktop.matches) setOpen(false); };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="shrink-0 lg:hidden"
+          className="relative shrink-0 lg:hidden"
           aria-label="Show Broadcast panel"
           title="Show Broadcast panel"
         >
           <PanelRightOpen className="size-[18px]" aria-hidden />
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" aria-describedby={undefined} className="w-[min(18rem,88vw)] gap-0 p-0">
-        <SheetHeader className="border-b border-line px-4 py-5 pr-16 text-left">
-          <SheetTitle className="flex items-center gap-2.5 text-base">
-            <Radio className="size-4 text-brand-ink" aria-hidden />
-            Broadcast
-          </SheetTitle>
+      <SheetContent side="right" aria-describedby={undefined} className="w-[min(19rem,88vw)] gap-0 p-0 lg:hidden">
+        <SheetHeader className="broadcast-panel-header broadcast-drawer-header">
+          <SheetTitle className="broadcast-panel-title"><Radio size={18} aria-hidden />Broadcast</SheetTitle>
+          {stream.signedIn && <span className="broadcast-live-status">Live feed</span>}
         </SheetHeader>
+        {open && <BroadcastFeed stream={stream} onNavigate={() => setOpen(false)} />}
       </SheetContent>
     </Sheet>
   );

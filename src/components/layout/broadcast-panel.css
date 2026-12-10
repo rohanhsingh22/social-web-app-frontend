@@ -1,3 +1,171 @@
+.broadcast-panel-header {
+  display: flex;
+  min-height: 3.75rem;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 0.875rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.broadcast-panel-header.broadcast-drawer-header { padding-inline-end: 4.25rem; }
+
+.broadcast-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.broadcast-panel-title > svg { flex: none; color: var(--brand-ink); }
+
+.broadcast-live-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--brand-ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.broadcast-live-status::before {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.broadcast-feed {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.broadcast-feed-window {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.broadcast-feed-grid {
+  display: grid;
+  align-content: start;
+  height: 100%;
+  grid-auto-rows: 3.875rem;
+}
+
+.broadcast-activity-row {
+  --broadcast-accent: var(--brand-ink);
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.broadcast-activity-row[data-kind="message"],
+.broadcast-activity-row[data-kind="room"] {
+  --broadcast-accent: var(--identity-blue-ink);
+}
+
+.broadcast-activity-row[data-kind="gift"],
+.broadcast-activity-row[data-kind="reward"] {
+  --broadcast-accent: var(--warning-ink);
+}
+
+.broadcast-activity-link {
+  display: grid;
+  height: 100%;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  outline-offset: -2px;
+}
+
+.broadcast-activity-link:hover,
+.broadcast-activity-link:focus-visible { background: var(--surface-hover); }
+.broadcast-activity-link:focus-visible { outline: 2px solid var(--brand-ink); }
+
+.broadcast-time-column {
+  position: relative;
+  border-inline-end: 1px solid var(--line);
+  padding: 0.7rem 0.55rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+  text-align: end;
+}
+
+.broadcast-time-column::after {
+  position: absolute;
+  inset-block-start: 1.15rem;
+  inset-inline-end: -0.1875rem;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 50%;
+  background: var(--broadcast-accent);
+  content: "";
+}
+
+.broadcast-activity-copy {
+  display: block;
+  min-width: 0;
+  padding: 0.625rem 0.75rem 0 0.7rem;
+}
+
+.broadcast-activity-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+.broadcast-activity-label > svg { flex: none; color: var(--broadcast-accent); }
+.broadcast-activity-label > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.broadcast-activity-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  line-height: 0.9375rem;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.broadcast-feed-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0 0.5rem 2rem;
+  text-align: center;
+}
+
+.broadcast-feed-empty > svg { color: var(--brand-ink); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .broadcast-activity-row { animation: broadcast-arrive 200ms ease-out both; }
+  @keyframes broadcast-arrive {
+    from { transform: translateY(0.375rem); opacity: 0; }
+  }
+}
+
 @media (min-width: 64rem) {
   .desktop-workspace:has(> .channel-broadcast-area) {
     --broadcast-toggle-width: 1.75rem;
@@ -29,6 +197,7 @@
   .channel-broadcast-area[data-open="true"] .channel-broadcast-panel {
     visibility: visible;
   }
+  .channel-broadcast-panel .broadcast-feed { padding-block-end: 2.75rem; }
 }
 
 @media (min-width: 64rem) and (pointer: coarse) {

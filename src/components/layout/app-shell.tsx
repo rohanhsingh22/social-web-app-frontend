@@ -12,7 +12,7 @@ import { BroadcastSidebar } from "@/features/channels/broadcast-sidebar";
 import { useChannels, useMyAgeChannel, useMyCityChannel } from "@/features/channels/api";
 import { useDmConversations } from "@/features/direct-messages/api";
 import { NotificationBell } from "@/features/notifications/notification-bell";
-import { useNotificationsSocket } from "@/features/notifications/use-notifications-socket";
+import { useBroadcastActivity } from "@/features/notifications/use-broadcast-activity";
 import { useMyToliChannel } from "@/features/toli/api";
 import { useReceivedRequests } from "@/rtk/connections/connections-api";
 import "./app-shell.css";
@@ -98,7 +98,7 @@ export function AppShell() {
         ? pathname.slice("/channels/".length)
         : undefined;
 
-  useNotificationsSocket(Boolean(session));
+  const broadcast = useBroadcastActivity(session?.user.id);
 
   useEffect(() => {
     contentRef.current?.scrollTo(0, 0);
@@ -196,7 +196,7 @@ export function AppShell() {
           })}
         </nav>
         <nav className="desktop-tools" aria-label="Account and appearance">
-          <BroadcastDrawer />
+          <BroadcastDrawer stream={broadcast} />
           <NotificationBell />
           <NavLink to="/settings" title="Settings" aria-label="Settings" className="desktop-tool">
             <Settings size={18} aria-hidden />
@@ -250,7 +250,7 @@ export function AppShell() {
             <Outlet />
           </Suspense>
         </main>
-        <BroadcastPanel />
+        <BroadcastPanel stream={broadcast} />
       </div>
     </div>
   );
