@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChatFeedback } from "@/components/chat/chat-feedback";
 import { Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import recorderUrl from "./voice-recorder.worklet.js?url&no-inline";
@@ -115,8 +116,10 @@ export function VoiceComposer({
     try {
       await onSend(audio);
       setAudio(undefined);
-    } catch {
-      setError("Could not send the voice message. Try again.");
+    } catch (failure) {
+      setError(failure instanceof Error && failure.message
+        ? failure.message
+        : "Could not send the voice message. Try again.");
     } finally {
       setStatus("idle");
     }
@@ -150,7 +153,7 @@ export function VoiceComposer({
     </Button>
   );
 
-  const preview = (audio || error) && (
+  const preview = (audio || error || status === "sending") && (
     <div className="flex flex-wrap items-center gap-2 px-4 pb-2">
       {audio && (
         <>
@@ -159,7 +162,8 @@ export function VoiceComposer({
           <Button type="button" size="sm" variant="ghost" onClick={() => { setAudio(undefined); setError(""); }} disabled={status === "sending"}>Discard</Button>
         </>
       )}
-      {error && <span role="status" className="text-xs text-danger-ink">{error}</span>}
+      {error ? <ChatFeedback key={error} message={error} />
+        : status === "sending" ? <ChatFeedback key="sending" message="Sending voice message…" tone="sending" /> : null}
     </div>
   );
 

@@ -13,7 +13,7 @@ const Select = React.forwardRef<
       <select
         ref={ref}
         className={cn(
-          "peer w-full rounded-lg border border-line-strong bg-surface ps-2.5 text-base text-ink transition-colors focus-visible:border-[var(--ring)] aria-invalid:border-danger-ink enabled:hover:border-ink-subtle disabled:cursor-not-allowed disabled:opacity-50 scheme-light dark:scheme-dark sm:text-sm motion-reduce:transition-none",
+          "peer w-full rounded-lg border border-line-strong bg-surface ps-2.5 text-base text-ink transition-colors focus-visible:border-brand-ink aria-invalid:border-danger-ink enabled:hover:border-ink-subtle disabled:cursor-not-allowed disabled:opacity-50 scheme-light dark:scheme-dark sm:text-sm motion-reduce:transition-none",
           isDropdown && "h-9 appearance-none pe-8 pointer-coarse:min-h-11 forced-colors:appearance-auto",
           className,
         )}

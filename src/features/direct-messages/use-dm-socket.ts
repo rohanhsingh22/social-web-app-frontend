@@ -35,13 +35,8 @@ export function useDmSocket(
   const handlersRef = useRef(handlers);
   const joinedConversationRef = useRef<string | undefined>(undefined);
 
-  useEffect(() => {
-    conversationIdRef.current = conversationId;
-  }, [conversationId]);
-
-  useEffect(() => {
-    handlersRef.current = handlers;
-  });
+  conversationIdRef.current = conversationId;
+  handlersRef.current = handlers;
 
   const [status, setStatus] = useState<DmSocketStatus>("idle");
   const [banned, setBanned] = useState(false);
@@ -105,11 +100,12 @@ export function useDmSocket(
       });
 
       socket.on("dm:message:new", (payload: DmMessagePayload) => {
-        handlersRef.current.onMessage?.(normalizeDmMessageForSocket(payload));
+        if (payload?.conversationId === conversationIdRef.current) {
+          handlersRef.current.onMessage?.(normalizeDmMessageForSocket(payload));
+        }
       });
 
       socket.on("dm:error", (payload: DmErrorPayload) => {
-        setSocketMeta((current) => ({ ...current, error: payload }));
         handlersRef.current.onError?.(payload);
       });
 
@@ -177,8 +173,14 @@ export function useDmSocket(
       error: socketMeta.error,
       banned,
       muted,
-      sendMessage: (body: string, voiceAudio?: string) =>
-        sendDmMessage(socketRef.current, conversationIdRef.current, body, voiceAudio),
+      sendMessage: async (body: string, voiceAudio?: string) => {
+        const target = conversationIdRef.current;
+        const result = await sendDmMessage(socketRef.current, target, body, voiceAudio);
+        if (result.ok && target === conversationIdRef.current && result.message.conversationId === target) {
+          handlersRef.current.onMessage?.(result.message);
+        }
+        return result;
+      },
     }),
     [status, socketMeta.error, banned, muted],
   );

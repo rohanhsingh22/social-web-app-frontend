@@ -16,6 +16,7 @@ import {
   MessageSquare,
   Pencil,
   Settings2,
+  ThumbsUp,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -37,10 +38,11 @@ import { ProfileGifts } from "@/features/gifts/gift-ui";
 import { useAuthSession } from "@/features/auth/api";
 import { useMyProfile, usePublicProfile } from "@/features/profile/api";
 import { ProfileActions } from "@/features/profile/profile-actions";
-import { ProfilePrivacyPreview } from "@/features/settings/profile-privacy-preview";
-import { ProfileHighlights, ShareProfileButton } from "@/features/profile/profile-highlights";
+import { ProfileHighlights } from "@/features/profile/profile-highlights";
 import { ProfileEditDialog } from "@/features/profile/profile-edit-dialog";
 import { ProfileVisitors } from "@/features/profile/profile-visitors";
+import { useProfileMessageLikesQuery } from "@/rtk/profile/profile-api";
+import { skipToken } from "@reduxjs/toolkit/query";
 import {
   formatBirthday,
   formatMonthYear,
@@ -110,6 +112,7 @@ function ProfileIdentity({
   publicUserId?: string;
 }) {
   const id = profile.publicUserId ?? publicUserId;
+  const likes = useProfileMessageLikesQuery(isOwn ? "me" : id ?? skipToken, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
   const [photoOpen, setPhotoOpen] = useState(false);
   const [expiredAt, setExpiredAt] = useState<string>();
   const statusExpiresAt = profile.statusExpiresAt;
@@ -139,6 +142,7 @@ function ProfileIdentity({
           size={64}
           fallback="initial"
           triggerRef={avatarTrigger}
+          showVisitProfile={false}
         >
           {hasPhoto && (
             <DropdownMenuItem onSelect={() => setPhotoOpen(true)}>
@@ -179,6 +183,12 @@ function ProfileIdentity({
             )}
           </div>
           {id && <ProfileId id={id} />}
+          {typeof likes.currentData?.totalLikes === "number" && (
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink-muted">
+              <ThumbsUp className="size-3.5 text-brand-ink" aria-hidden />
+              <span>{likes.currentData.totalLikes.toLocaleString()} total {likes.currentData.totalLikes === 1 ? "like" : "likes"}</span>
+            </div>
+          )}
           {profile.statusText && (!statusExpiresAt || expiredAt !== statusExpiresAt) && <p className="mt-1 wrap-anywhere text-sm text-ink-muted">{profile.statusText}</p>}
         </div>
       </div>
@@ -195,8 +205,6 @@ function ProfileIdentity({
               <Link to="/onboarding">Complete profile</Link>
             </Button>
           )}
-          {id && <ShareProfileButton publicUserId={id} />}
-          <ProfilePrivacyPreview label="View as others" buttonClassName={PROFILE_ACTION} />
           <Button
             asChild
             size="sm"
@@ -217,7 +225,6 @@ function ProfileIdentity({
                 <House className="size-3.5" aria-hidden /> Visit Home
               </Link>
             </Button>
-            <ShareProfileButton publicUserId={id} />
           </div>
         )
       )}

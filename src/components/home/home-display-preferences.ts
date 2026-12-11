@@ -94,11 +94,14 @@ export function useHomeDisplayPreferences(userId: string | undefined) {
 export function saveHomeDisplayPreferences(userId: string, preferences: HomeDisplayPreferences) {
   const key = storagePrefix + userId;
   const raw = JSON.stringify(preferences);
+  let persisted = true;
   try {
     window.localStorage.setItem(key, raw);
     memory.delete(key);
   } catch {
+    persisted = false;
     memory.set(key, raw);
   }
   window.dispatchEvent(new Event(preferencesChanged));
+  return persisted;
 }

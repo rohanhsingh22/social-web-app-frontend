@@ -16,6 +16,7 @@ import {
 import { isProfileFieldVisible, useSettingsQuery, useUpdateSettingsMutation, type ProfileVisibility } from "@/rtk/settings/settings-api";
 
 const VISIBILITY_FIELDS = [
+  { key: "messageLikes", title: "Total message likes", description: "Show the number of likes your chat messages have received on your profile." },
   { key: "status", title: "Status", description: "Your temporary profile status." },
   { key: "mutualConnections", title: "Mutual connection names", description: "Share your name in mutual lists when the viewed profile also allows it." },
   {

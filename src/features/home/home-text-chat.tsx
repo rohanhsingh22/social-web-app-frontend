@@ -4,6 +4,7 @@ import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { GiftButton } from "@/features/gifts/gift-ui";
 import { ChatComposerInput } from "@/components/chat/chat-composer-input";
+import { ChatFeedback } from "@/components/chat/chat-feedback";
 import { VoicePlayer } from "@/components/chat/voice-composer";
 import { ChatReactionButton } from "@/components/chat/chat-reaction-button";
 import { ChatMessageText } from "@/components/chat/chat-emote";
@@ -60,6 +61,7 @@ export function HomeTextChat({ sidebarExpanded, ...props }: ChatProps & { sideba
   const minimized = !desktopOpen;
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
+  const [sendingText, setSendingText] = useState(false);
   const [send, { isLoading: sending }] = useSendHomeChatMessageMutation();
   const inFlight = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
@@ -68,6 +70,7 @@ export function HomeTextChat({ sidebarExpanded, ...props }: ChatProps & { sideba
     const body = draft.trim();
     if (inFlight.current || !body || chatMessageLength(draft) > CHAT_MESSAGE_MAX_LENGTH) return;
     inFlight.current = true;
+    setSendingText(true);
     setError("");
     try {
       if (retry.current?.body !== body) retry.current = { body, id: crypto.randomUUID() };
@@ -78,6 +81,7 @@ export function HomeTextChat({ sidebarExpanded, ...props }: ChatProps & { sideba
       setError(sendErrorMessage(failure));
     } finally {
       inFlight.current = false;
+      setSendingText(false);
     }
   }
 
@@ -86,16 +90,19 @@ export function HomeTextChat({ sidebarExpanded, ...props }: ChatProps & { sideba
   async function sendVoice(audio: string) {
     if (inFlight.current) throw new Error("A message is already being sent.");
     inFlight.current = true;
+    setError("");
     try {
       if (voiceRetry.current?.audio !== audio) voiceRetry.current = { audio, id: crypto.randomUUID() };
       await send({ homeId: props.homeId, clientId: voiceRetry.current.id, voiceAudio: audio }).unwrap();
       voiceRetry.current = null;
+    } catch (failure) {
+      throw new Error(sendErrorMessage(failure));
     } finally {
       inFlight.current = false;
     }
   }
 
-  const threadProps = { ...props, draft, setDraft, sending, sendError: error, sendDraft, sendVoice };
+  const threadProps = { ...props, draft, setDraft, sending, sendingText, sendError: error, sendDraft, sendVoice };
   const fullSize = maximized && !minimized;
   const SizeIcon = fullSize ? Minimize2 : Maximize2;
   const sizeLabel = fullSize ? "Restore chat size" : "Maximize Home chat";
@@ -184,12 +191,13 @@ type ChatThreadProps = ChatProps & {
   draft: string;
   setDraft: (draft: string) => void;
   sending: boolean;
+  sendingText: boolean;
   sendError: string;
   sendDraft: () => Promise<void>;
   sendVoice: (audio: string) => Promise<void>;
 };
 
-function HomeChatThread({ homeId, userId, draft, setDraft, sending, sendError, sendDraft, sendVoice }: ChatThreadProps) {
+function HomeChatThread({ homeId, userId, draft, setDraft, sending, sendingText, sendError, sendDraft, sendVoice }: ChatThreadProps) {
   const query = useHomeChatInfiniteQuery({ homeId, userId }, { pollingInterval: 15_000, refetchOnMountOrArgChange: true });
   const [olderFailed, setOlderFailed] = useState(false);
   const log = useRef<HTMLDivElement>(null);
@@ -267,12 +275,13 @@ function HomeChatThread({ homeId, userId, draft, setDraft, sending, sendError, s
               <time className="shrink-0 text-[11px] text-ink-muted" dateTime={message.createdAt}>{timeFormat.format(new Date(message.createdAt))}</time>
             </div>
             <p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.voiceAudio ? <VoicePlayer audio={message.voiceAudio} /> : <ChatMessageText body={message.body} />}</p>
-            <ChatReactionButton scope="home" chatId={homeId} messageId={message.id} reaction={message.reaction} disabled={denied} />
+            <ChatReactionButton scope="home" chatId={homeId} messageId={message.id} reaction={message.reaction} disabled={denied} ownMessage={message.sender.id === userId} />
           </div>
         ))}
       </div>
       <form onSubmit={(event) => void submit(event)} className="shrink-0 border-t border-line px-3 pt-2.5 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))]">
-        {sendError && <p role="alert" className="mb-2 text-xs text-danger-ink">{sendError}</p>}
+        {sendError ? <ChatFeedback key={sendError} message={sendError} />
+          : sendingText ? <ChatFeedback key="sending" message="Sending message…" tone="sending" /> : null}
         {chatMessageLength(draft) > CHAT_MESSAGE_MAX_LENGTH && (
           <p role="status" className="mb-2 text-xs text-danger-ink">Messages can be up to {CHAT_MESSAGE_MAX_LENGTH} characters.</p>
         )}

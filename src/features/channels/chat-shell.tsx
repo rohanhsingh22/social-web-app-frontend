@@ -45,6 +45,7 @@ import { CHAT_MESSAGE_MAX_LENGTH, chatMessageLength } from "@/lib/chat-message";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ChatComposerInput } from "@/components/chat/chat-composer-input";
+import { ChatFeedback } from "@/components/chat/chat-feedback";
 import {
   Sheet,
   SheetContent,
@@ -491,7 +492,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
     if (sendState.retryAfterMs && sendState.retryAfterMs > 0) {
       const timer = window.setTimeout(() => {
         setSendState({ status: "idle" });
-      }, sendState.retryAfterMs);
+      }, Math.max(4000, sendState.retryAfterMs));
       return () => window.clearTimeout(timer);
     }
   }, [sendState.retryAfterMs]);
@@ -522,7 +523,7 @@ export function ChatShell({ initialSlug }: { initialSlug?: string }) {
 
   async function sendVoice(audio: string) {
     const result = await sendMessage("", audio);
-    if (!result.ok) throw new Error("Voice message could not be sent.");
+    if (!result.ok) throw new Error(errorMessage(result.code));
   }
 
   async function handleLoadOlder() {
@@ -990,82 +991,20 @@ function ComposerStatus({
   connectionErrorCode?: string;
   retryAfterMs?: number;
 }) {
-  if (banned) {
-    return (
-      <div className="mb-3 rounded-xl border border-danger bg-danger-soft p-4">
-        <p className="text-sm font-bold text-ink">Your account is banned</p>
-        <p className="mt-1 text-xs leading-5 text-ink-muted">
-          You can read public channels but cannot send messages.
-        </p>
-      </div>
-    );
-  }
-
-  if (muted) {
-    return (
-      <div className="mb-3 rounded-xl border border-warning bg-warning-soft p-4">
-        <p className="text-sm font-bold text-ink">You are muted</p>
-        <p className="mt-1 text-xs leading-5 text-ink-muted">
-          You can read public channels but cannot send messages right now.
-        </p>
-      </div>
-    );
-  }
-
-  if (errorCode === "RATE_LIMITED" || errorCode === "rate_limited") {
-    return (
-      <div className="mb-3 rounded-xl border border-warning bg-warning-soft p-4">
-        <p className="text-sm font-bold text-ink">Slow down</p>
-        <p className="mt-1 text-xs leading-5 text-ink-muted">
-          You are sending messages too quickly.
-          {retryAfterMs
-            ? ` Try again in ${Math.ceil(retryAfterMs / 1000)}s.`
-            : ""}
-        </p>
-      </div>
-    );
-  }
-
-  if (sending) {
-    return (
-      <div className="mb-3 rounded-xl border border-line bg-surface-muted p-4">
-        <p className="text-sm font-bold text-ink">Sending...</p>
-      </div>
-    );
-  }
-
-  if (errorCode) {
-    return (
-      <div className="mb-3 rounded-xl border border-danger bg-danger-soft p-4">
-        <p className="text-sm font-bold text-ink">Message not sent</p>
-        <p className="mt-1 text-xs leading-5 text-ink-muted">
-          {errorMessage(errorCode)}
-        </p>
-      </div>
-    );
-  }
-
-  if (connectionErrorCode) {
-    return (
-      <div className="mb-3 rounded-xl border border-warning bg-warning-soft p-3" role="status">
-        <p className="text-sm font-semibold">Channel connection interrupted</p>
-        <p className="mt-1 text-xs text-ink-muted">{errorMessage(connectionErrorCode)}</p>
-      </div>
-    );
-  }
-
-  if (status === "disconnected" || status === "reconnecting") {
-    return (
-      <div className="mb-3 rounded-xl border border-warning bg-warning-soft p-4">
-        <p className="text-sm font-bold text-ink">Reconnecting...</p>
-        <p className="mt-1 text-xs leading-5 text-ink-muted">
-          Live chat is reconnecting. Messages may be delayed.
-        </p>
-      </div>
-    );
-  }
-
-  return null;
+  let feedback: { message: string; tone: "error" | "warning" | "sending"; persistent?: boolean } | null = null;
+  if (banned) feedback = { message: "Your account is banned. You cannot send messages.", tone: "error", persistent: true };
+  else if (muted) feedback = { message: "You are muted and cannot send messages right now.", tone: "warning", persistent: true };
+  else if (errorCode === "RATE_LIMITED" || errorCode === "rate_limited") feedback = {
+    message: `You’re sending messages too quickly.${retryAfterMs ? ` Try again in ${Math.ceil(retryAfterMs / 1000)}s.` : ""}`,
+    tone: "warning",
+  };
+  else if (sending) feedback = { message: "Sending message…", tone: "sending" };
+  else if (errorCode) feedback = { message: errorMessage(errorCode), tone: "error" };
+  else if (connectionErrorCode) feedback = { message: errorMessage(connectionErrorCode), tone: "warning", persistent: true };
+  else if (status === "disconnected" || status === "reconnecting") feedback = {
+    message: "Live chat is reconnecting. Messages may be delayed.", tone: "warning", persistent: true,
+  };
+  return feedback ? <ChatFeedback key={`${feedback.tone}:${feedback.message}`} {...feedback} /> : null;
 }
 
 function errorMessage(code: string): string {
@@ -1073,6 +1012,7 @@ function errorMessage(code: string): string {
     case "OFFLINE":
       return "You are offline. Reconnect to send messages.";
     case "AUTH_REQUIRED":
+    case "INVALID_ACCESS_TOKEN":
       return "Your session expired. Please log in again.";
     case "CHANNEL_REQUIRED":
     case "CHANNEL_NOT_FOUND":
@@ -1085,6 +1025,9 @@ function errorMessage(code: string): string {
       return "Message cannot be empty.";
     case "MESSAGE_TOO_LONG":
       return `Message must be ${CHAT_MESSAGE_MAX_LENGTH} characters or fewer.`;
+    case "INVALID_VOICE_MESSAGE":
+    case "VOICE_MESSAGE_WITH_TEXT":
+      return "This voice message could not be sent. Please record it again.";
     case "RATE_LIMITED":
       return "You are sending messages too quickly.";
     case "TOLI_FORBIDDEN":

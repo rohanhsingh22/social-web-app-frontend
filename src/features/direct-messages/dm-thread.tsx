@@ -15,6 +15,7 @@ import {
 } from "@/features/direct-messages/api";
 import { useMarkNotificationsReadMutation } from "@/features/notifications/api";
 import { useDmSocket } from "@/features/direct-messages/use-dm-socket";
+import { appendDmLiveMessage } from "@/features/direct-messages/dm-live-messages";
 import { formatPresence } from "@/lib/format-presence";
 import { type DmErrorPayload } from "@/lib/realtime";
 import { CHAT_MESSAGE_MAX_LENGTH, chatMessageLength } from "@/lib/chat-message";
@@ -24,8 +25,8 @@ import { Button } from "@/components/ui/button";
 import { GiftButton } from "@/features/gifts/gift-ui";
 import { Gift } from "lucide-react";
 import { ChatComposerInput } from "@/components/chat/chat-composer-input";
+import { ChatFeedback } from "@/components/chat/chat-feedback";
 import { VoicePlayer } from "@/components/chat/voice-composer";
-import { ChatReactionButton } from "@/components/chat/chat-reaction-button";
 import { ChatMessageText } from "@/components/chat/chat-emote";
 import type { DirectMessage, DmConversationMember } from "@/types/domain";
 
@@ -92,18 +93,19 @@ export function DmThread({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const isPinnedToBottomRef = useRef(true);
   const hasAutoScrolledRef = useRef(false);
+  const voiceSendingRef = useRef(false);
 
   const { status, error: socketError, banned, muted, sendMessage } = useDmSocket(
     conversationId,
     {
       onMessage: useCallback((incoming: DirectMessage) => {
-        setMessageState((current) =>
-          current.live.some((item) => item.id === incoming.id)
-            ? current
-            : { ...current, live: [...current.live, incoming] },
-        );
+        setMessageState((current) => {
+          const live = appendDmLiveMessage(current.conversationId, current.live, incoming);
+          return live === current.live ? current : { ...current, live };
+        });
       }, []),
       onError: useCallback((error: DmErrorPayload) => {
+        if (voiceSendingRef.current) return;
         setSendState({
           status: "error",
           code: error.code,
@@ -119,7 +121,7 @@ export function DmThread({
   const otherUserName =
     otherProfile?.displayName || otherProfile?.username || "Conversation";
 
-  const sendErrorCode = socketError?.code ?? sendState.code;
+  const sendErrorCode = sendState.code ?? socketError?.code;
 
   if (messageState.conversationId !== conversationId) {
     setMessageState({
@@ -213,13 +215,13 @@ export function DmThread({
     if (sendState.retryAfterMs && sendState.retryAfterMs > 0) {
       const timer = window.setTimeout(() => {
         setSendState({ status: "idle" });
-      }, sendState.retryAfterMs);
+      }, Math.max(4000, sendState.retryAfterMs));
       return () => window.clearTimeout(timer);
     }
   }, [sendState.retryAfterMs]);
 
   async function handleSend() {
-    if (!isLoggedIn || !isValidMessage) {
+    if (!isLoggedIn || !isValidMessage || banned || muted || status !== "connected" || sendState.status === "sending") {
       return;
     }
 
@@ -243,8 +245,13 @@ export function DmThread({
   }
 
   async function sendVoice(audio: string) {
-    const result = await sendMessage("", audio);
-    if (!result.ok) throw new Error("Voice message could not be sent.");
+    voiceSendingRef.current = true;
+    try {
+      const result = await sendMessage("", audio);
+      if (!result.ok) throw new Error(errorMessage(result.code));
+    } finally {
+      voiceSendingRef.current = false;
+    }
   }
 
   async function handleLoadOlder() {
@@ -260,6 +267,7 @@ export function DmThread({
 
     if (result.messages.length > 0) {
       setMessageState((current) => {
+        if (current.conversationId !== conversationId) return current;
         const known = new Set([
           ...current.older.map((item) => item.id),
           ...initialMessages.map((item) => item.id),
@@ -273,7 +281,7 @@ export function DmThread({
         };
       });
     } else {
-      setMessageState((current) => ({
+      setMessageState((current) => current.conversationId !== conversationId ? current : ({
         ...current,
         cursor: result.pageInfo.nextCursor,
         hasPaged: true,
@@ -427,8 +435,6 @@ export function DmThread({
           <DmMessageRow
             key={item.id}
             message={item}
-            conversationId={conversationId}
-            reactionsDisabled={!isLoggedIn || banned || muted}
             isOwn={item.senderId === userId}
             onReport={() =>
               setReportTarget({ targetDirectMessageId: item.id })
@@ -458,30 +464,16 @@ export function DmThread({
           </div>
         ) : (
           <>
-            {sendErrorCode ? (
-              <div className="mb-3 rounded-xl border border-danger bg-danger-soft p-3 text-sm text-ink">
-                {errorMessage(sendErrorCode)}
-              </div>
-            ) : null}
-            {banned ? (
-              <div className="mb-3 rounded-xl border border-danger bg-danger-soft p-3">
-                <p className="text-sm font-bold text-ink">Your account is banned</p>
-                <p className="mt-1 text-xs text-ink-muted">
-                  You cannot send messages.
-                </p>
-              </div>
-            ) : null}
-            {muted ? (
-              <div className="mb-3 rounded-xl border border-warning bg-warning-soft p-3">
-                <p className="text-sm font-bold text-ink">You are muted</p>
-                <p className="mt-1 text-xs text-ink-muted">
-                  You cannot send messages right now.
-                </p>
-              </div>
-            ) : null}
-            <div className="channel-composer rounded-xl border">
+            {banned ? <ChatFeedback key="banned" message="Your account is banned. You cannot send messages." persistent />
+              : muted ? <ChatFeedback key="muted" message="You are muted and cannot send messages right now." tone="warning" persistent />
+              : sendState.status === "sending" ? <ChatFeedback key="sending" message="Sending message…" tone="sending" />
+              : sendErrorCode ? <ChatFeedback key={sendErrorCode} message={errorMessage(sendErrorCode)} tone={sendErrorCode === "RATE_LIMITED" ? "warning" : "error"} />
+              : status === "disconnected" || status === "reconnecting" ? <ChatFeedback key="reconnecting" message="Live chat is reconnecting. Messages may be delayed." tone="warning" persistent />
+              : null}
+            <form className="channel-composer rounded-xl border" onSubmit={(event) => { event.preventDefault(); void handleSend(); }}>
               <ChatComposerInput
                 variant="plain"
+                sendOnEnter
                 aria-label="Message"
                 aria-describedby={messageLengthId}
                 value={message}
@@ -520,7 +512,7 @@ export function DmThread({
                       {messageLength}/{CHAT_MESSAGE_MAX_LENGTH}
                     </span>
                     <Button
-                      type="button"
+                      type="submit"
                       className="text-xs"
                       disabled={
                         !isLoggedIn ||
@@ -530,7 +522,6 @@ export function DmThread({
                         sendState.status === "sending" ||
                         !isValidMessage
                       }
-                      onClick={handleSend}
                       aria-label="Send message"
                     >
                       Send
@@ -539,7 +530,7 @@ export function DmThread({
                   </>
                 )}
               />
-            </div>
+            </form>
           </>
         )}
       </footer>
@@ -556,13 +547,9 @@ export function DmThread({
 function DmMessageRow({
   message,
   isOwn,
-  conversationId,
-  reactionsDisabled,
   onReport,
 }: {
   message: DirectMessage;
-  conversationId: string;
-  reactionsDisabled: boolean;
   isOwn: boolean;
   onReport: () => void;
 }) {
@@ -606,10 +593,6 @@ function DmMessageRow({
         ) : (
           <p className="break-words whitespace-pre-wrap">{message.voiceAudio ? <VoicePlayer audio={message.voiceAudio} /> : <ChatMessageText body={message.body} />}</p>
         )}
-        {!message.giftKey && (
-          <ChatReactionButton scope="dm" chatId={conversationId} messageId={message.id}
-            reaction={message.reaction} disabled={reactionsDisabled} />
-        )}
         <time className="block text-xs opacity-60">
           {new Intl.DateTimeFormat("en", {
             hour: "numeric",
@@ -640,9 +623,13 @@ function errorMessage(code: string): string {
     case "OFFLINE":
       return "You are offline. Reconnect to send messages.";
     case "AUTH_REQUIRED":
+    case "INVALID_ACCESS_TOKEN":
       return "Your session expired. Please log in again.";
     case "CONVERSATION_REQUIRED":
+    case "CONVERSATION_NOT_FOUND":
       return "No conversation selected.";
+    case "DIRECT_CONVERSATION_REQUIRED":
+      return "This conversation is unavailable.";
     case "CONVERSATION_ACCESS_DENIED":
       return "You are not a member of this conversation.";
     case "CONNECTION_REQUIRED":
@@ -659,6 +646,9 @@ function errorMessage(code: string): string {
       return "Message cannot be empty.";
     case "MESSAGE_TOO_LONG":
       return `Message must be ${CHAT_MESSAGE_MAX_LENGTH} characters or fewer.`;
+    case "INVALID_VOICE_MESSAGE":
+    case "VOICE_MESSAGE_WITH_TEXT":
+      return "This voice message could not be sent. Please record it again.";
     case "RATE_LIMITED":
       return "You are sending messages too quickly.";
     case "SPAM_DETECTED":

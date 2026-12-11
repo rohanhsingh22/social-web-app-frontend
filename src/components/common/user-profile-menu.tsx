@@ -33,6 +33,7 @@ export function UserProfileMenu({
   giftMessageId,
   avatarFallback,
   children,
+  showVisitProfile = true,
 }: {
   user: AvatarUser;
   publicUserId?: string;
@@ -46,6 +47,7 @@ export function UserProfileMenu({
   giftMessageId?: string;
   avatarFallback?: AvatarFallbackStyle;
   children?: ReactNode;
+  showVisitProfile?: boolean;
 }) {
   const [giftOpen, setGiftOpen] = useState(false);
   const canGift = Boolean(giftMessageId && publicUserId);
@@ -94,7 +96,7 @@ export function UserProfileMenu({
               Send a gift
             </DropdownMenuItem>
           )}
-          {profilePath && (
+          {profilePath && showVisitProfile && (
             <DropdownMenuItem
               asChild
               className="mt-1 min-h-8 cursor-pointer py-1.5 text-xs pointer-coarse:min-h-11"
@@ -144,6 +146,7 @@ export function ProfileAvatar({
   triggerClassName,
   triggerRef,
   children,
+  showVisitProfile = true,
 }: {
   user: AvatarUser & {
     publicUserId?: string | null;
@@ -156,6 +159,7 @@ export function ProfileAvatar({
   triggerClassName?: string;
   triggerRef?: Ref<HTMLButtonElement>;
   children?: ReactNode;
+  showVisitProfile?: boolean;
 }) {
   const avatar = <UserAvatar user={user} size={size} fallback={fallback} />;
   if (!publicUserId && !children) {
@@ -165,6 +169,7 @@ export function ProfileAvatar({
   return (
     <UserProfileMenu
       user={user}
+      showVisitProfile={showVisitProfile}
       publicUserId={publicUserId ?? undefined}
       toliName={toliName}
       avatarFallback={fallback === "icon" ? fallback : undefined}

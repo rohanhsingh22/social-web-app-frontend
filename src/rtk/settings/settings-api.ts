@@ -16,6 +16,7 @@ export type ProfileVisibility = {
   primaryLanguage?: boolean;
   status?: boolean;
   mutualConnections?: boolean;
+  messageLikes?: boolean;
 };
 
 const privateByDefault = new Set<keyof ProfileVisibility>([
@@ -26,6 +27,7 @@ const privateByDefault = new Set<keyof ProfileVisibility>([
   "state",
   "city",
   "mutualConnections",
+  "messageLikes",
 ]);
 
 export function isProfileFieldVisible(visibility: ProfileVisibility | undefined, field: keyof ProfileVisibility) {

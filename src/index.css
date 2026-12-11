@@ -41,6 +41,9 @@
   --overlay: rgba(20, 20, 40, 0.45);
   --scrollbar-thumb: #c3cadb;
   --ring: color-mix(in srgb, var(--brand) 32%, transparent);
+  --focus-outline: var(--brand-ink);
+  --surface-shadow: 0 1px 2px rgb(25 32 55 / 4%), 0 8px 24px rgb(25 32 55 / 5%);
+  --floating-shadow: 0 12px 32px rgb(25 32 55 / 14%), 0 2px 8px rgb(25 32 55 / 6%);
 
   --identity-blue: #2563eb;
   --identity-blue-soft: #e5edff;
@@ -150,6 +153,8 @@
 
   --overlay: rgba(0, 0, 0, 0.6);
   --scrollbar-thumb: #343a52;
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / 12%), 0 8px 24px rgb(0 0 0 / 14%);
+  --floating-shadow: 0 16px 40px rgb(0 0 0 / 32%), 0 2px 8px rgb(0 0 0 / 18%);
 
   --identity-blue: #60a5fa;
   --identity-blue-soft: rgba(59, 130, 246, 0.16);
@@ -361,7 +366,7 @@ body {
   textarea:focus-visible,
   select:focus-visible,
   [role="button"]:focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--focus-outline);
     outline-offset: 2px;
   }
 }

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChatEmoteImage } from "@/components/chat/chat-emote";
+import { ChatFeedback } from "@/components/chat/chat-feedback";
 import { thumbsUpEmote } from "@/lib/chat-emotes";
 import { baseApi } from "@/rtk/base-api";
 import type { ChatReaction } from "@/types/domain";
@@ -32,12 +33,13 @@ const { useSetPrivateChatReactionMutation } = baseApi.injectEndpoints({
 
 const emptyReaction: ChatReaction = { count: 0, reacted: false };
 
-export function ChatReactionButton({ scope, chatId, messageId, reaction = emptyReaction, disabled }: {
+export function ChatReactionButton({ scope, chatId, messageId, reaction = emptyReaction, disabled, ownMessage = false }: {
   scope: ReactionInput["scope"];
   chatId: string;
   messageId: string;
   reaction?: ChatReaction;
   disabled?: boolean;
+  ownMessage?: boolean;
 }) {
   const [setReaction, { isLoading }] = useSetPrivateChatReactionMutation();
   const [local, setLocal] = useState<{ previous: ChatReaction; current: ChatReaction }>();
@@ -46,7 +48,7 @@ export function ChatReactionButton({ scope, chatId, messageId, reaction = emptyR
   const displayed = local?.previous === reaction ? local.current : reaction;
 
   async function toggle() {
-    if (lock.current || disabled) return;
+    if (lock.current || disabled || (ownMessage && !displayed.reacted)) return;
     lock.current = true;
     setError("");
     try {
@@ -69,13 +71,13 @@ export function ChatReactionButton({ scope, chatId, messageId, reaction = emptyR
         aria-pressed={displayed.reacted}
         aria-label={`Thumbs up, ${displayed.count} reactions`}
         title={displayed.reacted ? "Remove thumbs up" : "Add thumbs up"}
-        disabled={disabled || isLoading}
+        disabled={disabled || isLoading || (ownMessage && !displayed.reacted)}
         onClick={() => void toggle()}
       >
         <ChatEmoteImage emote={thumbsUpEmote} decorative />
         {displayed.count > 0 && <span aria-hidden>{displayed.count}</span>}
       </Button>
-      {error && <span role="status" className="text-xs text-danger-ink">{error}</span>}
+      {error && <ChatFeedback key={error} message={error} />}
     </>
   );
 }

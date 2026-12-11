@@ -292,27 +292,29 @@ function ConnectionWidget({
   }
 
   return (
-    <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink-muted">
-        <Check className="h-4 w-4" aria-hidden />
-        Request sent
-      </span>
-      <Button
-        variant="plain"
-        size="none"
-        type="button"
-        disabled={busy}
-        onClick={() =>
-          void run(
-            () => cancelRequest(connection.id).unwrap(),
-            "Could not cancel the request. Please try again.",
-          )
-        }
-        className="inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50 pointer-coarse:min-h-11"
-      >
-        <X className="h-3 w-3" aria-hidden />
-        {cancelState.isLoading ? "Cancelling..." : "Cancel request"}
-      </Button>
+    <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
+      <div className="flex flex-wrap items-center gap-2">
+        <span role="status" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-success-soft bg-success-soft px-3 text-xs font-semibold text-success-ink">
+          <Check className="h-4 w-4" aria-hidden />
+          Request sent
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            void run(
+              () => cancelRequest(connection.id).unwrap(),
+              "Could not cancel the request. Please try again.",
+            )
+          }
+          className={PROFILE_ACTION}
+        >
+          <X className="h-3 w-3" aria-hidden />
+          {cancelState.isLoading ? "Cancelling..." : "Cancel request"}
+        </Button>
+      </div>
       {error ? (
         <p
           className="max-w-55 text-xs text-danger-ink sm:text-right"

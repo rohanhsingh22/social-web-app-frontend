@@ -5,7 +5,6 @@ import {
   Coins,
   Gift,
   Heart,
-  ThumbsUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -417,20 +416,6 @@ export function ProfileGifts({
             )}
           </section>
           <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-            <div className="flex items-start gap-3 p-4">
-              <ThumbsUp
-                className="mt-0.5 size-4 shrink-0 text-brand-ink"
-                aria-hidden
-              />
-              <div>
-                <h3 className="text-sm font-semibold text-ink">
-                  Reaction rewards
-                </h3>
-                <p className="mt-0.5 text-sm text-ink-muted">
-                  Earn 1 coin for each person’s first thumbs-up on your message.
-                </p>
-              </div>
-            </div>
             <div className="p-4">
               <Button asChild size="sm" variant="outline">
                 <Link to="/settings?section=character">Gift visibility settings</Link>

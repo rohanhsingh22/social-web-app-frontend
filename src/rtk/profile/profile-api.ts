@@ -38,11 +38,19 @@ export type ProfilePictureInput = {
 export type ProfileVisitor = {
   publicUserId: string;
   displayName: string;
+  avatarUrl?: string | null;
+  profilePicture?: { type: "provider" | "toli"; avatarUrl: string | null; toliAvatarKey: string | null };
   visitedAt: string;
 };
 
 export const profileApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    profileMessageLikes: builder.query<{ totalLikes: number | null }, string>({
+      query: (id) => ({ url: id === "me" ? "/profiles/me/likes" : `/profiles/${encodeURIComponent(id)}/likes`, cache: "no-store" }),
+      transformResponse: (response: { data: { totalLikes: number | null } }) => response.data,
+      providesTags: ["Profile", "Settings"],
+      keepUnusedDataFor: 0,
+    }),
     pinnedThought: builder.query<Thought | null, string>({
       query: (id) => ({ url: "/thoughts/pinned/" + encodeURIComponent(id), cache: "no-store" }),
       transformResponse: (response: { data: { thought: unknown } }) =>
@@ -109,6 +117,7 @@ export const profileApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useProfileMessageLikesQuery,
   usePinnedThoughtQuery,
   useProfilePreviewQuery,
   useProfileVisitorsQuery,

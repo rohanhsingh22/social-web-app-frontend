@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Flag } from "lucide-react";
 import { ChatEmoteImage } from "@/components/chat/chat-emote";
+import { ChatFeedback } from "@/components/chat/chat-feedback";
 import { Button } from "@/components/ui/button";
 import { thumbsUpEmote } from "@/lib/chat-emotes";
 import type { ChannelReaction } from "@/types/domain";
@@ -22,7 +23,7 @@ export function ChannelMessageBody({ messageId, reactions, setReaction, onReport
   const reacted = reaction?.reacted ?? false;
 
   async function toggleReaction() {
-    if (!setReaction || !reactions || updating.current) return;
+    if (!setReaction || !reactions || updating.current || (own && !reacted)) return;
     updating.current = true;
     setPending(true);
     setError("");
@@ -55,9 +56,9 @@ export function ChannelMessageBody({ messageId, reactions, setReaction, onReport
             </span>
           )}
         </div>
-        {(setReaction || onReport) && (
+        {((setReaction && (!own || reacted)) || onReport) && (
           <div className="channel-message-actions" role="group" aria-label="Message actions">
-            {setReaction && (
+            {setReaction && (!own || reacted) && (
               <Button
                 type="button"
                 variant="ghost"
@@ -88,7 +89,7 @@ export function ChannelMessageBody({ messageId, reactions, setReaction, onReport
           </div>
         )}
       </div>
-      {error && <p role="alert" className="mt-1 text-xs text-danger-ink">{error}</p>}
+      {error && <ChatFeedback key={error} message={error} tone={error.startsWith("Too many") ? "warning" : "error"} />}
     </>
   );
 }

@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { useDispatch } from "react-redux";
+import { showUpdateFeedback } from "@/store/ui-slice";
 import { Aperture, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -27,6 +29,7 @@ const toggles = [
 ] as const;
 
 export function HomeDisplaySettings({ userId }: { userId: string }) {
+  const dispatch = useDispatch();
   const display = useHomeDisplayPreferences(userId);
   const isDefault = display.lighting === defaultHomeDisplay.lighting &&
     display.camera === defaultHomeDisplay.camera &&
@@ -34,7 +37,14 @@ export function HomeDisplaySettings({ userId }: { userId: string }) {
     display.shadows === defaultHomeDisplay.shadows;
 
   function update(patch: Partial<HomeDisplayPreferences>) {
-    saveHomeDisplayPreferences(userId, { ...display, ...patch });
+    save({ ...display, ...patch });
+  }
+
+  function save(preferences: HomeDisplayPreferences) {
+    const persisted = saveHomeDisplayPreferences(userId, preferences);
+    dispatch(showUpdateFeedback(persisted
+      ? { tone: "success", message: "Home display updated on this browser." }
+      : { tone: "error", message: "Home display changed for now, but could not be saved in this browser." }));
   }
 
   return (
@@ -114,7 +124,7 @@ export function HomeDisplaySettings({ userId }: { userId: string }) {
             variant="ghost"
             className="settings-action"
             disabled={isDefault}
-            onClick={() => saveHomeDisplayPreferences(userId, defaultHomeDisplay)}
+            onClick={() => save(defaultHomeDisplay)}
           >
             <RotateCcw className="size-4" aria-hidden /> Reset defaults
           </Button>

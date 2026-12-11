@@ -92,6 +92,7 @@ export function MessagesPage() {
       <div className={cn("min-w-0 flex-1 overflow-hidden", !conversationId && "hidden lg:block")}>
         {conversationId && !conversationUnavailable ? (
           <DmThread
+            key={conversationId}
             conversationId={conversationId}
             recipient={selectedConversation?.otherUser.profile}
             unreadCount={selectedConversation?.unreadCount}

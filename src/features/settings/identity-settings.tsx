@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useDispatch } from "react-redux";
+import { showUpdateFeedback } from "@/store/ui-slice";
 import { ToliBadge } from "@/components/toli/toli-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -117,6 +119,7 @@ export function CharacterSettings({ userId, publicUserId }: { userId: string; pu
 }
 
 export function ToliSettings({ active }: { active: boolean }) {
+  const dispatch = useDispatch();
   const profileQuery = useMyProfile(active);
   const tolisQuery = useTolisQuery(undefined, { skip: !active });
   const [selectToli] = useSelectToliMutation();
@@ -148,10 +151,12 @@ export function ToliSettings({ active }: { active: boolean }) {
   async function save() {
     if (!changed || saving) return;
     setStatus("saving");
+    let membershipSaved = false;
     try {
       let currentProfile = profile;
       if (effectiveToliId !== savedToliId) {
         currentProfile = await selectToli({ toliId: effectiveToliId }).unwrap();
+        membershipSaved = true;
       }
       if (effectiveToliId && avatarKey && avatarKey !== PROVIDER_AVATAR_VALUE) {
         await updatePicture({ type: "toli", avatarKey }).unwrap();
@@ -164,9 +169,13 @@ export function ToliSettings({ active }: { active: boolean }) {
       setToliId(undefined);
       setAvatarKey(null);
       setStatus("saved");
+      dispatch(showUpdateFeedback({ tone: "success", message: "Toli settings saved." }));
     } catch (failure) {
       setSaveError(profileErrorMessage(failure));
       setStatus("error");
+      dispatch(showUpdateFeedback({ tone: "error", message: membershipSaved
+        ? "Toli changed, but the profile photo could not be saved. Try again."
+        : profileErrorMessage(failure) ?? "Could not save Toli settings. Try again." }));
     }
   }
 

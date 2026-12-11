@@ -4,12 +4,16 @@ import { DEFAULT_THEME, type ThemeState } from "@/lib/theme";
 type UiState = {
   isChannelListOpen: boolean;
   toastMessage: string | null;
+  updateFeedback: { message: string; tone: "success" | "error"; sequence: number } | null;
+  feedbackSequence: number;
   theme: ThemeState;
 };
 
 const initialState: UiState = {
   isChannelListOpen: false,
   toastMessage: null,
+  updateFeedback: null,
+  feedbackSequence: 0,
   theme: DEFAULT_THEME,
 };
 
@@ -25,6 +29,10 @@ const uiSlice = createSlice({
     },
     clearToast(state) {
       state.toastMessage = null;
+    },
+    showUpdateFeedback(state, action: PayloadAction<{ message: string; tone: "success" | "error" }>) {
+      state.feedbackSequence += 1;
+      state.updateFeedback = { ...action.payload, sequence: state.feedbackSequence };
     },
     setTheme(state, action: PayloadAction<ThemeState>) {
       state.theme = action.payload;
@@ -45,5 +53,6 @@ export const {
   setThemeAccent,
   setThemeMode,
   showToast,
+  showUpdateFeedback,
 } = uiSlice.actions;
 export default uiSlice.reducer;

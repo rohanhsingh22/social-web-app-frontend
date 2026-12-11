@@ -10,7 +10,7 @@ const Textarea = React.forwardRef<
       className={cn(
         "block min-w-0 w-full px-2.5 py-2 text-base leading-5 text-ink placeholder:text-ink-subtle disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm",
         variant === "outline" &&
-          "min-h-16 rounded-lg border border-line-strong bg-surface transition-colors focus-visible:border-[var(--ring)] aria-invalid:border-danger-ink enabled:hover:border-ink-subtle motion-reduce:transition-none",
+          "min-h-16 rounded-lg border border-line-strong bg-surface transition-colors focus-visible:border-brand-ink aria-invalid:border-danger-ink enabled:hover:border-ink-subtle motion-reduce:transition-none",
         className,
       )}
       ref={ref}

@@ -1,38 +1,10 @@
-import { useState } from "react";
-import { Pin, Share2 } from "lucide-react";
+import { Pin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query";
-import { Button } from "@/components/ui/button";
-import { PROFILE_ACTION } from "@/features/profile/profile-presentation";
 import { SettingsPanel } from "@/features/settings/settings-panel";
 import { ThoughtCard } from "@/features/thoughts/thought-card";
 import { usePinnedThoughtQuery } from "@/rtk/profile/profile-api";
 import type { Profile } from "@/types/domain";
-
-export function ShareProfileButton({ publicUserId }: { publicUserId: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "error">("idle");
-  async function share() {
-    const url = new URL("/profile/" + encodeURIComponent(publicUserId), window.location.origin).href;
-    setState("idle");
-    try {
-      if (navigator.share) await navigator.share({ title: "HiRotoli profile", url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setState("copied");
-      }
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) setState("error");
-    }
-  }
-  return (
-    <div>
-      <Button type="button" size="sm" variant="outline" className={PROFILE_ACTION} onClick={() => void share()}>
-        <Share2 aria-hidden /> {state === "copied" ? "Link copied" : "Share profile"}
-      </Button>
-      {state === "error" && <p role="alert" className="text-xs text-danger-ink">Could not share this link.</p>}
-    </div>
-  );
-}
 
 export function ProfileHighlights({ profile, publicUserId }: { profile: Profile; publicUserId?: string }) {
   const { currentData: pinned } = usePinnedThoughtQuery(publicUserId ?? skipToken, { refetchOnMountOrArgChange: true });
